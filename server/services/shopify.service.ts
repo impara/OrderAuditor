@@ -814,7 +814,9 @@ export class ShopifyService {
     operation: "tagsAdd" | "tagsRemove",
     tags: string[]
   ): Promise<void> {
-    if (!this.validateCredentials(shopDomain, accessToken)) return;
+    if (!this.validateCredentials(shopDomain, accessToken)) {
+      throw new Error("Missing Shopify order tag credentials");
+    }
     if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(shopDomain) || !/^[1-9]\d*$/.test(orderId)) {
       throw new Error("Invalid Shopify order tag target");
     }

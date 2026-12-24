@@ -652,6 +652,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Dismiss the order (sets isFlagged: false, resolvedAt, resolvedBy)
         const dismissedOrder = await storage.dismissOrder(shop, orderId);
 
+        let tagRemoval: "not_applicable" | "confirmed" | "unconfirmed" = "not_applicable";
         if (shouldRemoveShopifyTag(order.flagSource)) {
           try {
             await shopifyService.removeOrderTag(
@@ -660,7 +661,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
               order.shopifyOrderId,
               "Merge_Review_Candidate"
             );
+            tagRemoval = "confirmed";
           } catch (error) {
+            tagRemoval = "unconfirmed";
             logger.error(
               "Failed to remove tag from Shopify, but order was dismissed:",
               error
@@ -676,13 +679,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           details: {
             resolvedBy: "manual_dashboard",
             resolvedAt: dismissedOrder.resolvedAt,
+            tagRemoval,
           },
         });
 
         res.json({
           success: true,
           order: dismissedOrder,
-          message: "Order dismissed successfully",
+          tagRemoval,
+          message: tagRemoval === "unconfirmed"
+            ? "Order dismissed. Shopify did not confirm tag removal."
+            : "Order dismissed successfully",
         });
       } catch (error) {
         logger.error("Error dismissing order:", error);

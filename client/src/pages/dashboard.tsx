@@ -174,12 +174,17 @@ function OrderDetailsModal({ order, isOpen, onClose }: { order: Order; isOpen: b
       const response = await apiRequest("POST", `/api/orders/${orderId}/dismiss`);
       return await response.json();
     },
-    onSuccess: () => {
+    onSuccess: ({ tagRemoval }) => {
       // Invalidate queries to refresh the list
       queryClient.invalidateQueries({ queryKey: ['/api/orders/flagged'] });
       queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
 
-      toast({
+      toast(tagRemoval === "unconfirmed" ? {
+        title: "Order dismissed. Check the Shopify tag.",
+        description: `Shopify did not confirm removal of Merge_Review_Candidate from order #${order.orderNumber}. Check the order in Shopify.`,
+        variant: "destructive",
+        duration: 15000,
+      } : {
         title: "Order dismissed",
         description: `Order #${order.orderNumber} has been dismissed and removed from the flagged list.`,
       });
@@ -347,8 +352,10 @@ function OrderDetailsModal({ order, isOpen, onClose }: { order: Order; isOpen: b
           <AlertDialogHeader>
             <AlertDialogTitle>Dismiss Order?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will remove the "Merge_Review_Candidate" tag from this order in Shopify and remove it from the flagged orders list.
-              The order will still be kept in the database for historical tracking.
+              This removes the order from the flagged list and keeps its history.{" "}
+              {order.flagSource === "historical"
+                ? "Shopify tags will not change."
+                : "We’ll ask Shopify to remove only the Merge_Review_Candidate tag."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

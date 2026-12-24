@@ -45,6 +45,7 @@ describe("live order review tag", () => {
     vi.stubGlobal("fetch", request);
     await expect(service.tagOrder("test.myshopify.com.invalid", "token", "1077", [marker])).rejects.toThrow();
     await expect(service.removeOrderTag(args[0], args[1], "1/2", marker)).rejects.toThrow();
+    await expect(service.removeOrderTag(args[0], "", args[2], marker)).rejects.toThrow();
     expect(request).not.toHaveBeenCalled();
     await expect(service.removeOrderTag(...args, marker)).rejects.toThrow("503");
     expect(request).toHaveBeenCalledTimes(1);
