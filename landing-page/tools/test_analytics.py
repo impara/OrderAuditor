@@ -38,6 +38,13 @@ def check(browser, width):
     sitemap = {urlsplit(x.text).path for x in ElementTree.parse(ROOT / 'sitemap.xml').findall('.//{*}loc')}
     paths = ['/' if p.name == 'index.html' else '/' + p.name for p in sorted(ROOT.glob('*.html'))]
     assert sitemap.issubset(paths)
+    legacy = 'order-merger-alternative-page-2026-05-24.html'
+    assert '/' + legacy not in sitemap
+    assert f'RUN cp order-merger-alternative.html {legacy}' in (ROOT / 'Dockerfile').read_text().splitlines()
+    for path in paths:
+        name = path.strip('/') or 'index.html'
+        html = (ROOT / ('order-merger-alternative.html' if name == legacy else name)).read_text()
+        assert 'approval_required_before_publish:' not in html and 'claim_safety_notes:' not in html, path
     page.add_init_script('''window.addEventListener('click', e => {
       if (e.target.closest('a')) { window.blockedByPage = e.defaultPrevented; e.preventDefault(); }
     });''')

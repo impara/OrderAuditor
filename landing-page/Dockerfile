@@ -2,6 +2,8 @@
 FROM python:3.12-alpine AS seo-index
 WORKDIR /site
 COPY . .
+# Keep the old URL working without shipping the draft's internal publication notes.
+RUN cp order-merger-alternative.html order-merger-alternative-page-2026-05-24.html
 RUN python3 tools/seo_index.py --check || python3 tools/seo_index.py
 
 FROM nginx:alpine
