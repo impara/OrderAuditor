@@ -1,5 +1,11 @@
 # Test Scripts
 
+## Local integration first
+
+Run `npm run test:local` from the app root with the `.nvmrc` Node version and installed app dependencies. Requires a non-root Unix user, PostgreSQL `initdb` and `postgres` on PATH (or `PG_BINDIR`), `playwright-core` (or its absolute directory in `PLAYWRIGHT_CORE`), sandboxed Chromium (`CHROME_BIN` if needed), writable private scratch space and free loopback port 4173. No Shopify credentials or existing database required.
+
+This test creates a private socket-only PostgreSQL cluster using the current Drizzle schema, starts the actual webhook worker, Express routes and Vite, and drives the dashboard via Chromium. The shop identity, signed orders and Shopify API responses are synthetic. The test removes its own cluster and closes the browser and listener. It does not exercise upgrade migrations, merchant authentication, real webhook delivery or Shopify writes. The scripts below that contact Shopify are separate live operations, not prerequisites for this test.
+
 ## Create Test Order
 
 Script to quickly create test orders in Shopify for testing duplicate detection.

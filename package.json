@@ -24,6 +24,7 @@
     "billing:audit:source": "tsx scripts/audit-billing-consistency.ts",
     "evidence:activation": "node scripts/product-activation-report.mjs",
     "test": "vitest run",
+    "test:local": "node --import tsx scripts/local-integration.mjs",
     "landing:seo-index": "python3 landing-page/tools/seo_index.py",
     "landing:seo-index:check": "python3 landing-page/tools/seo_index.py --check"
   },
