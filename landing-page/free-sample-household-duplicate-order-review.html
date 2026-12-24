@@ -153,13 +153,15 @@ a { color: var(--primary); }
 <ol>
 <li>Pick one sample SKU or campaign.</li>
 <li>Define the time window that matters, such as same day, 7 days, or the campaign period.</li>
-<li>Decide which fields should trigger review: address, phone, email, customer name, SKU, or a combination.</li>
-<li>Add a clear internal tag or review status for suspicious matches.</li>
+<li>Choose which signals to compare on new orders. For a sample campaign, turn on shipping address and SKU matching.</li>
+<li>Decide who checks the review tag before packing. The tag does not put fulfillment on hold.</li>
 <li>Tell fulfillment staff what to do when an order is flagged.</li>
 <li>Review the first batch manually so you can adjust for false positives.</li>
 </ol>
 <p>This keeps the process useful without turning every repeat customer into a problem.</p>
 <h2>FAQ</h2>
+<h3>What if the two orders use different emails?</h3>
+<p>With address and SKU matching on, Duplicate Guard can flag two orders for the same sample SKU at the same shipping address within your review window. A shared address alone is not enough. Check the apartment number before deciding whether both orders belong to the same household.</p>
 <h3>Can Shopify stop multiple sample orders per household by default?</h3>
 <p>Shopify does not provide a universal, built-in household duplicate-order review workflow for every campaign type. You can use customer accounts, discount limits, Shopify Flow, theme logic, custom checkout rules where available, or apps depending on your plan and setup. For many stores, the practical need is still reviewing repeated order signals before fulfillment.</p>
 <h3>Is the same shipping address always a duplicate order?</h3>

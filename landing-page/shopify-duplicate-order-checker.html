@@ -188,7 +188,11 @@
 
         <h2>Where Duplicate Guard fits</h2>
         <p>Duplicate Guard is a Shopify app for merchants who want a simple review checkpoint before fulfillment.</p>
-        <p>It scans incoming orders against recent order history and flags duplicate-looking orders using fields like email, phone, shipping address, and SKU. The app is designed for merchants who prefer to stay in control instead of relying on automatic merge decisions.</p>
+        <p>For example, two orders arrive five minutes apart with the same email and SKU. With both checks enabled and both orders inside the review window, Duplicate Guard can flag the second order. Check the quantities and delivery details before printing another label.</p>
+        <h3>Does the review tag pause fulfillment?</h3>
+        <p>No. The <code>Merge_Review_Candidate</code> tag helps you find the order in Shopify. If your warehouse imports orders automatically, check its cutoff. You need a separate fulfillment hold to pause the order.</p>
+        <h3>What if the customer meant to order twice?</h3>
+        <p>Dismiss the flag in Duplicate Guard. For a newly flagged order, the app asks Shopify to remove only its review tag. It leaves your other tags in place. The initial 60-day scan does not add tags to Shopify orders.</p>
 
         <h2>When Duplicate Guard is a good fit</h2>
         <ul>
