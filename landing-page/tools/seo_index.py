@@ -134,6 +134,7 @@ def generate_resources(pages: Iterable[Page]) -> str:
 <meta charset=\"UTF-8\">
 <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">
 <title>Duplicate Guard resources for Shopify order review</title>
+<script defer src="/assets/analytics.js"></script>
 <meta name=\"description\" content=\"Guides for Shopify merchants reviewing duplicate-looking orders, free sample abuse, one-per-customer limits, and order-merging decisions before fulfillment.\">
 <link rel=\"canonical\" href=\"{BASE_URL}/resources.html\">
 <meta property=\"og:title\" content=\"Duplicate Guard resources for Shopify order review\">
@@ -161,7 +162,7 @@ h1 {{ color: var(--primary-dark); font-size: clamp(2rem, 5vw, 3rem); line-height
 <body>
 <header class=\"site-header\">
   <a class=\"brand\" href=\"/\" aria-label=\"Duplicate Guard home\">Duplicate Guard</a>
-  <a class=\"header-cta\" href=\"https://apps.shopify.com/duplicate-guard\" rel=\"noopener\">Install app</a>
+  <a class=\"header-cta\" href=\"https://apps.shopify.com/duplicate-guard\" data-cta=\"resources_header\" rel=\"noopener\">Install app</a>
 </header>
 <main class=\"container\">
   <h1>Duplicate Guard resources for Shopify order review</h1>

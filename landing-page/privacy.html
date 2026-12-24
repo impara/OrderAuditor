@@ -3,25 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- Google tag (gtag.js) for GA4 + Google Ads -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-PEHD1P2YQG"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-PEHD1P2YQG');
-      gtag('config', 'AW-1059962761');
-      function trackDuplicateGuardAppStoreClick(location, element){
-        if (typeof gtag !== 'function') return;
-        gtag('event', 'app_store_click', {
-          app: 'duplicate_guard',
-          location: location,
-          page_path: window.location.pathname,
-          cta_text: element ? element.textContent.trim() : ''
-        });
-        gtag('event', 'shopify_install_click', {location: location});
-      }
-    </script>
+    <script defer src="/assets/analytics.js"></script>
     <title>Privacy Policy - Duplicate Guard</title>
     <style>
         :root {
@@ -47,7 +29,11 @@
     <div class="container">
         <a href="/" class="back-link">← Back to Home</a>
         <h1>Privacy Policy</h1>
-        <p>Last updated: December 1, 2025</p>
+        <p>Last updated: December 24, 2026</p>
+
+        <h2 id="website-analytics">Optional website analytics</h2>
+        <p>If you allow analytics, this website uses Google Analytics 4 to measure page visits and clicks to the Shopify App Store. Google receives information about your browser, device and activity and uses cookies to distinguish visits. A click does not tell us whether you installed the app.</p>
+        <p>You can decline and still use every link. We remember your choice in this browser for up to 180 days. To change it, select Analytics settings at the bottom of any page. Turning analytics off stops future measurement here, but does not erase data already sent. This choice is separate from installing the app. <a href="https://policies.google.com/technologies/partner-sites" rel="noreferrer">How Google uses information from partner sites</a>.</p>
 
         <p>Duplicate Guard ("we", "us", or "our") provides a duplicate order detection service for Shopify merchants. This Privacy Policy describes how we collect, use, and handle your personal information and your customers' data when you use our app. We are committed to protecting the privacy and security of your data in compliance with GDPR, CCPA, and Shopify's Protected Customer Data requirements.</p>
 

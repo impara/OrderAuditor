@@ -3,25 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- Google tag (gtag.js) for GA4 + Google Ads -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-PEHD1P2YQG"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-PEHD1P2YQG');
-      gtag('config', 'AW-105962761');
-      function trackDuplicateGuardAppStoreClick(location, element){
-        if (typeof gtag !== 'function') return;
-        gtag('event', 'app_store_click', {
-          app: 'duplicate_guard',
-          location: location,
-          page_path: window.location.pathname,
-          cta_text: element ? element.textContent.trim() : ''
-        });
-        gtag('event', 'shopify_install_click', {location: location});
-      }
-    </script>
+    <script defer src="/assets/analytics.js"></script>
     <title>Shopify Duplicate Order Review Checklist | Duplicate Guard</title>
     <meta name="description" content="A practical Shopify duplicate order review checklist for catching duplicate-looking orders before fulfillment. Compare contact fields, shipping details, and order patterns, then decide manually.">
     <link rel="canonical" href="https://duplicateguard.amertech.online/duplicate-order-review-checklist.html">
@@ -151,7 +133,7 @@
                 <a href="/duplicate-order-review-checklist.html">Duplicate order checklist</a>
                 <a href="/order-merger-alternative.html">Order Merger alternative</a>
                 <a href="/blog.html">Blog</a>
-                <a href="https://apps.shopify.com/duplicate-guard" class="btn" onclick="trackDuplicateGuardAppStoreClick('guide_header', this);">Install on Shopify</a>
+                <a href="https://apps.shopify.com/duplicate-guard" class="btn" data-cta="guide_header">Install on Shopify</a>
             </nav>
         </div>
     </header>
@@ -257,7 +239,7 @@
             <h2>Review duplicate-looking orders before they ship</h2>
             <p>A duplicate order review checklist helps your team catch suspicious Shopify orders early, compare the match reasons, and decide before fulfillment.</p>
             <p>Duplicate Guard flags duplicate-looking Shopify orders before fulfillment so your team can review the context and decide what should happen next.</p>
-            <a href="https://apps.shopify.com/duplicate-guard" class="btn" onclick="trackDuplicateGuardAppStoreClick('guide_cta', this);">Install Duplicate Guard on Shopify</a>
+            <a href="https://apps.shopify.com/duplicate-guard" class="btn" data-cta="guide_cta">Install Duplicate Guard on Shopify</a>
         </div>
     </main>
 

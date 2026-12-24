@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script defer src="/assets/analytics.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Review free-sample duplicate-looking orders from the last 60 days | Duplicate Guard</title>
 <meta name="description" content="After install, Duplicate Guard runs a read-only check of the last 60 days of Shopify orders and surfaces duplicate-looking free-sample or household-limit matches for review.">
@@ -35,14 +36,14 @@ a { color: var(--primary); }
 
 <header class="site-header">
   <a class="brand" href="https://duplicateguard.amertech.online" aria-label="Duplicate Guard home">Duplicate Guard</a>
-  <a class="header-cta" href="https://apps.shopify.com/duplicate-guard" rel="noopener">Install app</a>
+  <a class="header-cta" href="https://apps.shopify.com/duplicate-guard" data-cta="sample_header" rel="noopener">Install app</a>
 </header>
 
 <main class="container">
 <h1>Review duplicate-looking free-sample orders from the last 60 days</h1>
 <p>Free sample and one-per-household promotions can be hard to review when a second order uses a different email but the same delivery address and sample SKU.</p>
 <p>After you install Duplicate Guard, it runs a read-only check of your last 60 days of Shopify orders. It surfaces duplicate-looking groups for your team to review; it does not tag, cancel, or change your existing orders during that first scan.</p>
-<p><a href="https://apps.shopify.com/duplicate-guard">Install Duplicate Guard to run the free scan</a></p>
+<p><a href="https://apps.shopify.com/duplicate-guard" data-cta="sample_scan">Install Duplicate Guard to run the free scan</a></p>
 <h2>Why email-only limits miss household duplicate orders</h2>
 <p>Many sample campaigns start with a simple rule: one sample per customer or one order per email.</p>
 <p>The problem is that email is only one identity signal. A shopper can use a second email address, guest checkout, a different spelling of their name, or a small address variation. If the store only checks email, the orders may look unrelated until someone manually compares the shipping details.</p>
@@ -172,7 +173,7 @@ a { color: var(--primary); }
 <h2>Review duplicate-looking sample orders before they ship</h2>
 <p>Free sample campaigns work best when the promotion rules are clear and fulfillment staff can see risky-looking repeats before packages leave.</p>
 <p>Duplicate Guard helps Shopify merchants flag duplicate-looking orders based on repeated customer, address, phone, SKU, and timing signals, then review those orders before fulfillment.</p>
-<p><a href="https://apps.shopify.com/duplicate-guard">Install Duplicate Guard on Shopify</a></p>
+<p><a href="https://apps.shopify.com/duplicate-guard" data-cta="sample_cta">Install Duplicate Guard on Shopify</a></p>
 </main>
 
 <footer class="site-footer">
