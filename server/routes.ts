@@ -555,7 +555,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/review-prompt", async (req: Request, res: Response) => {
     try {
       const { shop } = res.locals.shopify;
-      const testOverride = req.query.testReviewPrompt === "true";
+      const testOverride = process.env.NODE_ENV === "development" && req.query.testReviewPrompt === "true";
 
       const promptState = await reviewPromptService.getPromptState(shop, {
         forceShow: testOverride,

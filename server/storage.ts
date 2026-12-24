@@ -97,6 +97,7 @@ export interface IStorage {
   getReviewPromptActivationSummary(shopDomain: string): Promise<{
     totalOrders: number;
     hasDetectedDuplicate: boolean;
+    hasViewedEvidence: boolean;
   }>;
 
   dismissOrder(shopDomain: string, orderId: string): Promise<Order>;
@@ -573,8 +574,15 @@ export class DatabaseStorage implements IStorage {
   async getReviewPromptActivationSummary(shopDomain: string): Promise<{
     totalOrders: number;
     hasDetectedDuplicate: boolean;
+    hasViewedEvidence: boolean;
   }> {
     const subscription = await this.getSubscription(shopDomain);
+    const [view] = await db.select({ id: productEvents.id }).from(productEvents)
+      .where(and(
+        eq(productEvents.shopDomain, shopDomain),
+        inArray(productEvents.eventName, ["scan_summary_viewed", "match_review_opened"]),
+        gte(productEvents.occurredAt, subscription?.createdAt ?? new Date()),
+      )).limit(1);
 
     const [duplicateEvidence] = await db
       .select({ id: orders.id })
@@ -590,6 +598,7 @@ export class DatabaseStorage implements IStorage {
     return {
       totalOrders: subscription?.allTimeOrderCount || 0,
       hasDetectedDuplicate: !!duplicateEvidence,
+      hasViewedEvidence: !!view,
     };
   }
 

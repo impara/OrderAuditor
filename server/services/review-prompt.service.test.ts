@@ -97,11 +97,29 @@ describe("ReviewPromptService", () => {
     expect(prompt.showPrompt).toBe(false);
   });
 
+  it("does not ask on background processing alone", async () => {
+    getSubscription.mockResolvedValue(createSubscription());
+    getReviewPromptActivationSummary.mockResolvedValue({
+      totalOrders: 100, hasDetectedDuplicate: true, hasViewedEvidence: false,
+    });
+    expect((await reviewPromptService.getPromptState("test-shop.myshopify.com")).showPrompt).toBe(false);
+  });
+
+  it("records a click without marking an opinion positive", async () => {
+    getSubscription.mockResolvedValue(createSubscription());
+    await reviewPromptService.recordCtaClick("test-shop.myshopify.com");
+    const update = updateSubscription.mock.calls[0][1];
+    expect(update.reviewPromptCtaClickedAt).toBeInstanceOf(Date);
+    expect(update).not.toHaveProperty("reviewPromptResponse");
+    expect(update).not.toHaveProperty("reviewPromptRespondedAt");
+  });
+
   it("shows the prompt when duplicate evidence exists", async () => {
     getSubscription.mockResolvedValue(createSubscription());
     getReviewPromptActivationSummary.mockResolvedValue({
       totalOrders: 2,
       hasDetectedDuplicate: true,
+      hasViewedEvidence: true,
     });
 
     const prompt = await reviewPromptService.getPromptState(
@@ -116,6 +134,7 @@ describe("ReviewPromptService", () => {
     getReviewPromptActivationSummary.mockResolvedValue({
       totalOrders: REVIEW_PROMPT_MIN_PROCESSED_ORDERS,
       hasDetectedDuplicate: false,
+      hasViewedEvidence: true,
     });
 
     const prompt = await reviewPromptService.getPromptState(

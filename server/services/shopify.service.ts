@@ -794,107 +794,53 @@ export class ShopifyService {
     orderId: string,
     tags: string[]
   ): Promise<void> {
-    if (!this.validateCredentials(shopDomain, accessToken)) {
-      logger.warn("Shopify credentials not configured, skipping order tagging");
-      return;
-    }
-
-    const url = `${this.getBaseApiUrl(shopDomain)}/orders/${orderId}.json`;
-
-    try {
-      const response = await fetchWithRetry(url, {
-        method: "PUT",
-        headers: {
-          "X-Shopify-Access-Token": accessToken,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          order: {
-            id: orderId,
-            tags: tags.join(", "),
-          },
-        }),
-        idempotent: true,
-        label: `tagOrder(${shopDomain}, ${orderId})`,
-      });
-
-      if (!response.ok) {
-        throw new Error(`Shopify API error: ${response.statusText}`);
-      }
-    } catch (error) {
-      logger.error("Failed to tag order in Shopify:", error);
-      throw error;
-    }
+    return this.changeOrderTags(shopDomain, accessToken, orderId, "tagsAdd", tags);
   }
 
-  /**
-   * Remove a specific tag from an order in Shopify
-   */
   async removeOrderTag(
     shopDomain: string,
     accessToken: string,
     orderId: string,
     tagToRemove: string
   ): Promise<void> {
-    if (!this.validateCredentials(shopDomain, accessToken)) {
-      logger.warn("Shopify credentials not configured, skipping tag removal");
-      return;
+    return this.changeOrderTags(shopDomain, accessToken, orderId, "tagsRemove", [tagToRemove]);
+  }
+
+  // A full tags PUT loses other apps' updates, even after a fresh GET.
+  private async changeOrderTags(
+    shopDomain: string,
+    accessToken: string,
+    orderId: string,
+    operation: "tagsAdd" | "tagsRemove",
+    tags: string[]
+  ): Promise<void> {
+    if (!this.validateCredentials(shopDomain, accessToken)) return;
+    if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(shopDomain) || !/^[1-9]\d*$/.test(orderId)) {
+      throw new Error("Invalid Shopify order tag target");
     }
-
-    try {
-      // First, get the current order to see existing tags
-      const url = `${this.getBaseApiUrl(shopDomain)}/orders/${orderId}.json`;
-      const getResponse = await fetchWithRetry(url, {
-        method: "GET",
-        headers: {
-          "X-Shopify-Access-Token": accessToken,
-          "Content-Type": "application/json",
-        },
-        label: `removeOrderTag:get(${shopDomain}, ${orderId})`,
-      });
-
-      if (!getResponse.ok) {
-        throw new Error(`Failed to fetch order: ${getResponse.statusText}`);
-      }
-
-      const data = await getResponse.json();
-      const order = data.order;
-      const currentTags = order.tags
-        ? order.tags.split(", ").filter((t: string) => t.trim())
-        : [];
-
-      // Remove the specified tag
-      const updatedTags = currentTags.filter(
-        (tag: string) => tag.trim() !== tagToRemove.trim()
-      );
-
-      // Update the order with the new tags
-      const updateResponse = await fetchWithRetry(url, {
-        method: "PUT",
-        headers: {
-          "X-Shopify-Access-Token": accessToken,
-          "Content-Type": "application/json",
-        },
+    const id = `gid://shopify/Order/${orderId}`;
+    const response = await fetchWithRetry(
+      `https://${shopDomain}/admin/api/2026-07/graphql.json`,
+      {
+        method: "POST",
+        redirect: "error",
+        headers: { "X-Shopify-Access-Token": accessToken, "Content-Type": "application/json" },
         body: JSON.stringify({
-          order: {
-            id: orderId,
-            tags: updatedTags.join(", "),
-          },
+          query: `mutation ChangeOrderTags($id: ID!, $tags: [String!]!) {
+            ${operation}(id: $id, tags: $tags) { node { id } userErrors { message } }
+          }`,
+          variables: { id, tags },
         }),
-        idempotent: true,
-        label: `removeOrderTag:put(${shopDomain}, ${orderId})`,
-      });
-
-      if (!updateResponse.ok) {
-        throw new Error(`Shopify API error: ${updateResponse.statusText}`);
+        label: operation,
+        maxRetries: 0,
       }
-
-      logger.info(
-        `[Shopify] Removed tag "${tagToRemove}" from order ${orderId}`
-      );
-    } catch (error) {
-      logger.error("Failed to remove tag from order in Shopify:", error);
-      throw error;
+    );
+    if (!response.ok) throw new Error(`Shopify ${operation} HTTP ${response.status}`);
+    const payload = await response.json();
+    const result = payload?.data?.[operation];
+    if (payload?.errors || result?.node?.id !== id ||
+        !Array.isArray(result.userErrors) || result.userErrors.length) {
+      throw new Error(`Unconfirmed Shopify ${operation}`);
     }
   }
 }

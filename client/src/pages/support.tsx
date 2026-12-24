@@ -178,10 +178,10 @@ export default function Support() {
                 {isReviewPromptFeedback && (
                     <div className="mb-6 rounded-lg border border-primary/20 bg-primary/5 p-4">
                         <p className="text-sm font-medium text-foreground">
-                            Thanks for sharing feedback instead of leaving a review.
+                            Contact Duplicate Guard support
                         </p>
                         <p className="text-sm text-muted-foreground">
-                            Tell us what felt missing or frustrating and we&apos;ll use it to improve Duplicate Guard.
+                            Which part of the order review process do you need help with?
                         </p>
                     </div>
                 )}

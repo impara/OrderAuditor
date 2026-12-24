@@ -1,7 +1,7 @@
 import { storage } from "../storage";
 import type { Subscription } from "@shared/schema";
 
-export const REVIEW_PROMPT_VERSION = "v1";
+export const REVIEW_PROMPT_VERSION = "v2";
 export const REVIEW_PROMPT_MIN_ACCOUNT_AGE_DAYS = 3;
 export const REVIEW_PROMPT_COOLDOWN_DAYS = 14;
 export const REVIEW_PROMPT_MIN_PROCESSED_ORDERS = 25;
@@ -59,8 +59,9 @@ export class ReviewPromptService {
 
     const activation = await storage.getReviewPromptActivationSummary(shopDomain);
     const hasActivationEvidence =
-      activation.hasDetectedDuplicate ||
-      activation.totalOrders >= REVIEW_PROMPT_MIN_PROCESSED_ORDERS;
+      activation.hasViewedEvidence === true &&
+      (activation.hasDetectedDuplicate ||
+        activation.totalOrders >= REVIEW_PROMPT_MIN_PROCESSED_ORDERS);
 
     return this.toState(subscription, hasActivationEvidence);
   }
@@ -105,15 +106,13 @@ export class ReviewPromptService {
   }
 
   async recordCtaClick(shopDomain: string): Promise<Subscription> {
-    const subscription = await this.getOrInitializeSubscription(shopDomain);
+    await this.getOrInitializeSubscription(shopDomain);
     const now = new Date();
 
     return storage.updateSubscription(shopDomain, {
       reviewPromptCtaClickedAt: now,
       reviewPromptDismissedAt: now,
       reviewPromptDeferredUntil: null,
-      reviewPromptResponse: subscription.reviewPromptResponse || "positive",
-      reviewPromptRespondedAt: subscription.reviewPromptRespondedAt || now,
     });
   }
 
