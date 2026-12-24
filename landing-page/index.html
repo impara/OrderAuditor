@@ -85,12 +85,34 @@
         .logo { font-weight: 700; font-size: 1.25rem; color: var(--text-main); display: flex; align-items: center; gap: 8px; flex-shrink: 0; white-space: nowrap; }
         .logo img { height: 32px; width: auto; }
         
-        .hero { padding: 100px 0 80px; background: radial-gradient(circle at top center, #f1f8f5 0%, #ffffff 70%); }
-        .hero-content { max-width: 800px; margin: 0 auto; }
-        .hero-image { margin-top: 60px; border-radius: 12px; box-shadow: 0 20px 40px rgba(0,0,0,0.1); overflow: hidden; border: 1px solid var(--border); }
-        .hero-image img { width: 100%; height: auto; display: block; }
+        .hero { padding: 68px 0; background: linear-gradient(135deg, #f4fbf8, #fff); }
+        .hero-content { display: grid; grid-template-columns: 2fr 3fr; column-gap: 44px; max-width: 1220px; }
+        .hero-content > * { min-width: 0; }
+        .demo { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+        .hero h1 { font-size: clamp(2.2rem, 3.6vw, 3.2rem); color: #0b233c; }
+        .demo video, .screens img { width: 100%; height: auto; display: block; border-radius: 14px; }
+        .demo video { background: #0b233c; box-shadow: 0 12px 32px #0b233c1a; }
+        .demo figcaption { margin-top: 14px; color: var(--primary-dark); font-size: .95rem; }
+        .demo summary { cursor: pointer; font-weight: 600; }
+        .demo p { margin: 8px 0 0; font-size: 1rem; color: var(--text-main); }
+        .demo a { text-decoration: underline; }
+        .screens { padding: 56px 0; background: var(--bg-light); }
+        .screens .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+        .screens a { display: block; border-radius: 14px; cursor: zoom-in; box-shadow: var(--shadow); }
+        .screens a:hover, .screens a:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+        .screens figcaption { margin-top: 12px; color: #394b55; }
+        .screens strong { color: #0b233c; }
+        @media (max-width: 940px) {
+            .hero-content { grid-template-columns: minmax(0,1fr); max-width: 740px; text-align: center; gap: 20px; }
+            .demo { grid-column: auto; grid-row: auto; }
+            .hero .badge { display: none; }
+            .hero h1 { margin: 0; }
+            .hero .trust-signals { justify-content: center; }
+            .demo p { text-align: left; }
+            header { position: static; }
+        }
         
-        .trust-signals { display: flex; gap: 24px; justify-content: center; margin-top: 24px; font-size: 0.875rem; color: var(--text-sub); }
+        .trust-signals { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 24px; font-size: 0.875rem; color: var(--text-sub); }
         .trust-item { display: flex; align-items: center; gap: 6px; }
         
         .features { padding: 80px 0; background: var(--white); }
@@ -136,20 +158,17 @@
         .nav-links a:not(.btn):hover { color: var(--primary); }
         .nav-links .btn { color: var(--white); white-space: nowrap; }
         
-        /* Social Proof Banner */
-        .social-proof-banner { padding: 20px 0; background: var(--bg-light); border-bottom: 1px solid var(--border); text-align: center; font-size: 0.95rem; color: var(--text-sub); }
-        .social-proof-banner strong { color: var(--text-main); }
-
         /* Responsive */
         @media (max-width: 768px) {
             h1 { font-size: 2.25rem; }
-            .hero { padding: 60px 0; }
+            .hero, .screens { padding: 36px 0; }
+            .screens .grid { grid-template-columns: minmax(0, 1fr); }
             .grid-2, .grid-3 { grid-template-columns: 1fr; }
             .pricing-card { margin-bottom: 24px; }
             .trust-signals { flex-wrap: wrap; justify-content: center; }
             header .container { flex-direction: column; align-items: flex-start; gap: 14px; }
-            .nav-links { width: 100%; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
-            .nav-links a:not(.btn) { font-size: 0.95rem; text-align: center; padding: 10px 0; }
+            .nav-links { width: 100%; gap: 4px 16px; justify-content: center; }
+            .nav-links a:not(.btn) { font-size: 0.9rem; text-align: center; padding: 6px 0; }
             .nav-links .btn { width: 100%; text-align: center; padding: 12px 16px !important; font-size: 1rem !important; }
             .footer-inner { flex-direction: column; align-items: flex-start; }
             .footer-links { margin-top: 8px; }
@@ -184,14 +203,27 @@
     </header>
 
     <!-- Hero Section -->
-    <section class="hero text-center">
+    <section class="hero">
         <div class="container hero-content">
+          <div>
             <div class="badge">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                Automated Order Flagging Service
+                Duplicate Guard for Shopify
             </div>
-            <h1>Review Duplicate-Looking Shopify Orders<br>Before Fulfillment</h1>
-            <p>Install Duplicate Guard to run a read-only check of your last 60 days, then keep reviewing matching signals on new orders. You decide what happens next.</p>
+            <h1>Review possible duplicate orders before you ship</h1>
+          </div>
+          <figure class="demo">
+            <video controls playsinline preload="none" width="1600" height="900" poster="/assets/feature.webp" src="/assets/order-review.mp4" aria-label="Review a possible duplicate order in Duplicate Guard" aria-describedby="demo-description"></video>
+            <figcaption>
+                <details>
+                    <summary>30-second demo · No sound · Read the steps</summary>
+                    <p id="demo-description">Open View Details for order #1042. Its email and SKU match #1041, placed 17 minutes earlier. The Unlimited plan email shows both orders. Check them in Shopify and ask the customer if needed. If they meant to place both orders, choose Dismiss Order and confirm. This clears the flag without cancelling either order.</p>
+                    <p><a href="/assets/order-review.mp4">Open the video file</a> · Demo orders</p>
+                </details>
+            </figcaption>
+          </figure>
+          <div>
+            <p>Two orders came in minutes apart. Check what matches before you print a second shipping label. Start with a read-only scan of the last 60 days.</p>
             
             <div class="mt-4">
                 <a
@@ -222,32 +254,33 @@
                 </div>
             </div>
 
-            <div class="hero-image">
-                <img src="/assets/hero.png" alt="Duplicate Guard Dashboard Impact">
+          </div>
+        </div>
+    </section>
+
+    <section class="screens" aria-labelledby="screens-title">
+        <div class="container">
+            <div class="text-center mb-4">
+                <h2 id="screens-title">Inside Duplicate Guard</h2>
+                <p>Select a screenshot to see it at full size.</p>
             </div>
-        </div>
-    </section>
-
-    <section class="how-it-works" style="background: var(--white);">
-        <div class="container text-center">
-            <h2>See a result on your first day</h2>
-            <p>After install, Duplicate Guard checks the last 60 days of available Shopify orders and shows duplicate-looking groups with their matching reasons. The first scan is read-only: it does not change existing orders or use your live flag quota.</p>
-        </div>
-    </section>
-
-    <!-- Social Proof Banner -->
-    <div class="social-proof-banner">
-        <div class="container">
-            ✅ Built for <strong>Shopify merchants</strong> who need to review duplicate-looking orders before fulfillment
-        </div>
-    </div>
-
-    <!-- Video Section -->
-    <section class="video-section" style="padding: 60px 0; background: var(--white); text-align: center;">
-        <div class="container">
-            <h2 style="margin-bottom: 40px;">See Duplicate Guard in Action</h2>
-            <div style="max-width: 800px; margin: 0 auto; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow);">
-                <a class="btn" href="https://www.youtube.com/watch?v=53FDFrx2tu0" rel="noreferrer">Watch the demo on YouTube</a>
+            <div class="grid">
+                <figure>
+                    <a href="/assets/flagged-orders.webp"><img src="/assets/flagged-orders.webp" alt="Flagged orders with a View Details button for each match" width="1600" height="900" loading="lazy"></a>
+                    <figcaption><strong>Flagged orders.</strong> See which orders need a second look before packing.</figcaption>
+                </figure>
+                <figure>
+                    <a href="/assets/order-details.webp"><img src="/assets/order-details.webp" alt="Order #1042 matches an earlier order on email and SKU" width="1600" height="900" loading="lazy"></a>
+                    <figcaption><strong>Order details.</strong> Check the matching fields, then open the order in Shopify or dismiss the flag.</figcaption>
+                </figure>
+                <figure>
+                    <a href="/assets/recent-orders.webp"><img src="/assets/recent-orders.webp" alt="Dashboard at the start of the read-only scan of recent orders" width="1600" height="900" loading="lazy"></a>
+                    <figcaption><strong>First scan.</strong> After installation, Duplicate Guard checks the last 60 days of available orders without changing them or using your live flag quota.</figcaption>
+                </figure>
+                <figure>
+                    <a href="/assets/matching-rules.webp"><img src="/assets/matching-rules.webp" alt="Settings for matching by email, phone, shipping address and SKU" width="1600" height="900" loading="lazy"></a>
+                    <figcaption><strong>Matching rules.</strong> Choose which details to compare and how far apart the orders can be.</figcaption>
+                </figure>
             </div>
         </div>
     </section>
@@ -326,9 +359,6 @@
                 </div>
             </div>
             
-            <div class="mt-4 text-center">
-                <img src="/assets/dashboard.png" alt="Duplicate Guard Dashboard" style="max-width: 100%; border-radius: 12px; box-shadow: var(--shadow); border: 1px solid var(--border);">
-            </div>
         </div>
     </section>
 
