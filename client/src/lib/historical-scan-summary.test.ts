@@ -15,7 +15,7 @@ describe("formatHistoricalScanDescription", () => {
   it("explains mixed findings without calling them confirmed duplicates", () => {
     const description = formatHistoricalScanDescription(completedScan);
 
-    expect(description).toContain("120 orders checked · 14 flagged in this scan.");
+    expect(description).toContain("120 orders checked · 14 still flagged from this scan.");
     expect(description).not.toContain("duplicate-looking groups");
     expect(description).toContain("3 strong matches · 11 need review.");
     expect(description).not.toContain("Signals found:");
@@ -44,7 +44,7 @@ describe("formatHistoricalScanDescription", () => {
       reviewFindings: 1,
     });
 
-    expect(description).toBe("1 order checked · 1 flagged in this scan. 1 needs review.");
+    expect(description).toBe("1 order checked · 1 still flagged from this scan. 1 needs review.");
   });
 
   it("includes the partial-check warning when the candidate cap was reached", () => {
@@ -54,5 +54,17 @@ describe("formatHistoricalScanDescription", () => {
         candidateCapExceeded: true,
       })
     ).toContain("High-volume periods were partially checked");
+  });
+
+  it("distinguishes no orders from no matches and preserves incomplete coverage", () => {
+    const empty = { ...completedScan, flaggedOrders: 0, matchesFound: 0 };
+    expect(formatHistoricalScanDescription({ ...empty, ordersFetched: 0 })).toContain("No orders were available");
+    expect(formatHistoricalScanDescription({ ...empty, candidateCapExceeded: true })).toContain("partially checked");
+  });
+
+  it("does not erase original findings when the open list is empty or unavailable", () => {
+    const result = formatHistoricalScanDescription({ ...completedScan, flaggedOrders: 0 });
+    expect(result).toContain("4 groups of similar orders found");
+    expect(result).not.toContain("none flagged");
   });
 });

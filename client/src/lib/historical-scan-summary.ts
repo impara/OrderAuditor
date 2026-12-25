@@ -18,12 +18,23 @@ export function formatHistoricalScanDescription(
   scan: HistoricalScanDescriptionInput
 ): string {
   const checkedLabel = `${scan.ordersFetched} ${plural(scan.ordersFetched, "order")} checked`;
+  const coverage = scan.candidateCapExceeded
+    ? " High-volume periods were partially checked."
+    : "";
 
-  if (scan.flaggedOrders === 0) {
-    return `${checkedLabel} · none flagged.`;
+  if (scan.ordersFetched === 0) {
+    return `No orders were available to check in the last 60 days.${coverage}`;
   }
 
-  let description = `${checkedLabel} · ${scan.flaggedOrders} flagged in this scan.`;
+  if (scan.flaggedOrders === 0) {
+    // The scan retains its original group count after flags are dismissed.
+    const result = scan.matchesFound > 0
+      ? `${scan.matchesFound} ${plural(scan.matchesFound, "group")} of similar orders found.`
+      : "none flagged.";
+    return `${checkedLabel} · ${result}${coverage}`;
+  }
+
+  let description = `${checkedLabel} · ${scan.flaggedOrders} still flagged from this scan.`;
 
   const confidenceParts: string[] = [];
   if (scan.strongerFindings > 0) {
@@ -40,9 +51,5 @@ export function formatHistoricalScanDescription(
     description += ` ${confidenceParts.join(" · ")}.`;
   }
 
-  description += scan.candidateCapExceeded
-    ? " High-volume periods were partially checked; review the available results."
-    : "";
-
-  return description;
+  return description + coverage;
 }

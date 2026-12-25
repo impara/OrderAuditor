@@ -74,6 +74,7 @@ export default function Settings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/settings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/onboarding/status'] });
       toast({
         title: "Settings saved",
         description: "Your detection settings have been updated successfully.",
@@ -111,7 +112,7 @@ export default function Settings() {
         <div className="mb-6">
           <h2 className="text-page-title mb-2">Settings</h2>
           <p className="text-sm text-muted-foreground">
-            Configure which customer details to check for duplicates. Missing data (like addresses for digital products) is handled automatically.
+            These rules apply to new orders. Changing them won’t rerun the first scan.
           </p>
         </div>
 
@@ -173,7 +174,7 @@ export default function Settings() {
                   <CardHeader>
                     <CardTitle className="text-section-header">Matching Criteria</CardTitle>
                     <CardDescription>
-                      Check the boxes for customer information you want to compare. We'll only check data that's present in the order.
+                      A score of 70 or more flags an order for review. A single matching field is not enough. Missing details add no points.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
@@ -191,7 +192,7 @@ export default function Settings() {
                               />
                             </FormLabel>
                             <FormDescription>
-                              Flag orders with matching email addresses (50 points)
+                              Same email address: 50 points
                             </FormDescription>
                           </div>
                           <FormControl>
@@ -219,7 +220,7 @@ export default function Settings() {
                               />
                             </FormLabel>
                             <FormDescription>
-                              Flag orders with matching phone numbers (50 points)
+                              Same phone number: 50 points
                             </FormDescription>
                           </div>
                           <FormControl>
@@ -247,7 +248,7 @@ export default function Settings() {
                               />
                             </FormLabel>
                             <FormDescription>
-                              Flag orders shipping to the same address (50 points for full match, 25 for partial)
+                              Same shipping address: 50 points for a full match, 25 for a partial match
                             </FormDescription>
                           </div>
                           <FormControl>
@@ -276,7 +277,7 @@ export default function Settings() {
                               />
                             </FormLabel>
                             <FormDescription>
-                              Flag orders containing duplicate SKUs (50 points)
+                              At least one shared SKU: 50 points
                             </FormDescription>
                           </div>
                           <FormControl>
@@ -290,13 +291,14 @@ export default function Settings() {
                       )}
                     />
 
-                    {/* Guidance for address-only mode */}
-                    {form.watch("matchAddress") &&
+                    {!form.watch("matchSku") &&
                       !form.watch("matchEmail") &&
                       !form.watch("matchPhone") && (
                         <Alert variant="default" className="border-yellow-500 bg-yellow-50 dark:bg-yellow-950">
                           <AlertDescription className="text-sm">
-                            <strong>Address-only mode is conservative.</strong> Exact address + matching name reaches 70 points and will be flagged. Address without a matching name stays below the threshold.
+                            {form.watch("matchAddress")
+                              ? "With only address matching on, the full address and customer name must both match to reach 70 points."
+                              : "All matching rules are off. Saving these settings will stop new orders from being flagged."}
                           </AlertDescription>
                         </Alert>
                       )}
@@ -304,7 +306,7 @@ export default function Settings() {
                     <div className="mt-6 p-4 bg-muted rounded-lg">
                       <p className="text-sm font-medium mb-2">How Scoring Works</p>
                       <p className="text-xs text-muted-foreground mb-3">
-                        Orders need <strong>70+ points</strong> to be flagged as duplicates. Each enabled criterion that matches adds points:
+                        Orders need <strong>70+ points</strong> to be flagged for review. Each enabled criterion that matches adds points:
                       </p>
                       <ul className="text-xs text-muted-foreground space-y-1 ml-4">
                         <li>• Email match: <strong>50 points</strong></li>
@@ -315,12 +317,8 @@ export default function Settings() {
                         <li>• Name match: <strong>20 points</strong> (supporting evidence)</li>
                       </ul>
                       <div className="mt-4 space-y-2 text-xs text-muted-foreground border-t border-border pt-3">
-                        <p><strong>Example - Fraud Detection:</strong></p>
-                        <p>Same customer (Email 50 + Name 20) orders different products → <strong>70 pts → Flagged ✓</strong></p>
-                        <p>Same recipient (Address 50 + Name 20) ships to the same place: <strong>70 pts, Flagged</strong></p>
-                        <p className="mt-2"><strong>Example - Limit Purchase by SKU:</strong></p>
-                        <p>Enable <em>only</em> SKU matching. Same customer re-orders same SKU → <strong>70 pts (SKU 50 + Name 20) → Flagged ✓</strong></p>
-                        <p className="italic mt-2">💡 Tip: Name is always checked as supporting evidence. Combine Email + SKU for strongest fraud detection.</p>
+                        <p><strong>Example:</strong> A shared phone number adds 50 points when phone matching is on. A matching customer name adds 20, bringing the score to 70.</p>
+                        <p>Two people in the same household can order the same item. Check the names and apartment numbers before deciding whether to ship both orders.</p>
                       </div>
                     </div>
                   </CardContent>
@@ -438,7 +436,7 @@ export default function Settings() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel className="flex items-center gap-2">
-                            Confidence Threshold: {field.value}%
+                            Minimum review score: {field.value}/100
                             <InfoTooltip
                               content="Notification threshold - only get alerted for high-confidence matches. Note: Orders are flagged at 70+ points, but you can set a higher threshold for notifications to reduce noise."
                               side="bottom"
@@ -456,7 +454,7 @@ export default function Settings() {
                             />
                           </FormControl>
                           <FormDescription>
-                            Only send notifications for duplicates with {field.value}% or higher confidence
+                            Only send alerts for matches scoring {field.value} points or more
                           </FormDescription>
                         </FormItem>
                       )}
@@ -535,7 +533,7 @@ function WebhookStatus() {
         </div>
         {!isRegistered && (
           <p className="text-sm text-muted-foreground mt-2">
-            Webhooks are not currently registered. Try reinstalling the app to fix this.
+            We couldn’t confirm all registrations. If new orders are missing, <a className="underline" href={`/support${window.location.search}`}>contact support</a> before changing your setup.
           </p>
         )}
         {status?.webhooks && (

@@ -866,12 +866,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .orderBy(desc(orders.createdAt))
         .limit(1);
 
-      // 4. Webhook registration (lightweight: just check DB delivery records instead
-      //    of making a Shopify API call on every page load)
+      // Only a processed new-order delivery is evidence for the onboarding step.
       const [lastDelivery] = await db
         .select({ processedAt: webhookDeliveries.processedAt })
         .from(webhookDeliveries)
-        .where(eq(webhookDeliveries.shopDomain, shop))
+        .where(and(
+          eq(webhookDeliveries.shopDomain, shop),
+          eq(webhookDeliveries.topic, "orders/create"),
+          eq(webhookDeliveries.status, "processed")
+        ))
         .orderBy(desc(webhookDeliveries.processedAt))
         .limit(1);
 
@@ -902,7 +905,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // App installed (always true if we get here)
         appInstalled: true,
 
-        // Webhook delivery evidence (healthy if we have at least one delivery record)
+        // Past delivery, not a guarantee of current registration.
         webhooksReceived: !!lastDelivery,
         lastWebhookReceivedAt: lastDelivery?.processedAt || null,
 

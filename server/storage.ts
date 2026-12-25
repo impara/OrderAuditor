@@ -456,9 +456,13 @@ export class DatabaseStorage implements IStorage {
         enableNotifications: false,
         notificationThreshold: 80,
       })
+      .onConflictDoNothing({ target: detectionSettings.shopDomain })
       .returning();
 
-    return settings;
+    // The scan worker and the settings screen can initialize the same shop.
+    const saved = settings ?? await this.getSettings(shopDomain);
+    if (!saved) throw new Error("Settings unavailable after initialization");
+    return saved;
   }
 
   async createAuditLog(insertLog: InsertAuditLog): Promise<AuditLog> {
@@ -528,7 +532,8 @@ export class DatabaseStorage implements IStorage {
     const periodEnd = new Date();
     periodEnd.setDate(periodEnd.getDate() + 30);
 
-    return this.createSubscription({
+    // Concurrent first dashboard requests must never reset a plan or its usage.
+    const [created] = await db.insert(subscriptions).values({
       shopifyShopDomain: shopDomain,
       tier: "free",
       status: "active",
@@ -537,7 +542,10 @@ export class DatabaseStorage implements IStorage {
       orderLimit: FREE_TIER_ORDER_LIMIT, // Free tier: defined by FREE_TIER_ORDER_LIMIT constant
       currentBillingPeriodStart: periodStart,
       currentBillingPeriodEnd: periodEnd,
-    });
+    }).onConflictDoNothing({ target: subscriptions.shopifyShopDomain }).returning();
+    const saved = created ?? await this.getSubscription(shopDomain);
+    if (!saved) throw new Error("Subscription unavailable after initialization");
+    return saved;
   }
 
   async incrementOrderCount(shopDomain: string): Promise<Subscription> {

@@ -15,6 +15,8 @@ const shop = 'test-shop.myshopify.com'; // built-in development identity
 const marker = 'Merge_Review_Candidate';
 const tags = new Set(['VIP', 'warehouse-a']);
 const operations = [], failures = [];
+let history;
+let historyGate;
 const localFetch = globalThis.fetch;
 const secret = randomBytes(32).toString('hex');
 const chrome = process.env.CHROME_BIN || chromium.executablePath();
@@ -32,6 +34,19 @@ for (const signal of ['SIGINT','SIGTERM']) process.on(signal, () => { process.ex
 // when the caller normally catches the error and degrades to a free plan.
 globalThis.fetch = async (url, init) => {
   try {
+    if (init.method === 'GET' && history) {
+      const request = new URL(url);
+      if (request.href === `https://${shop}/admin/api/2025-10/webhooks.json`) {
+        return Response.json({webhooks:[]});
+      }
+      assert.equal(request.origin + request.pathname, `https://${shop}/admin/api/2025-10/orders.json`);
+      const from = Date.parse(request.searchParams.get('created_at_min'));
+      const to = Date.parse(request.searchParams.get('created_at_max'));
+      assert.equal(to - from, 60 * 86400000);
+      // Hold the first synthetic response until the browser has observed the running state.
+      if (historyGate) await historyGate.promise;
+      return Response.json({orders: history});
+    }
     assert.equal(init.method, 'POST');
     const { query, variables } = JSON.parse(init.body);
     if (query.includes('query ShopPlanEntitlement')) {
@@ -92,6 +107,7 @@ async function run() {
   queue = (await import('../server/services/queue.service.ts')).queueService;
   await queue.initialize();
   await (await import('../server/workers/webhook-worker.ts')).webhookWorker.start();
+  await (await import('../server/workers/historical-scan-worker.ts')).historicalScanWorker.start();
   server = await registerRoutes(app);
   const {createServer} = await import('vite');
   vite = await createServer({envFile:false, server:{middlewareMode:true,hmr:false},
@@ -103,6 +119,24 @@ async function run() {
   const ready = await localFetch(base+'/api/ready');
   assert.equal((await ready.json()).status,'ready');
   console.log('PASS private PostgreSQL, Drizzle schema, pg-boss and worker ready');
+
+  // Race the same two initializers used by the dashboard and first scan.
+  const {storage} = await import('../server/storage.ts');
+  const otherShop = 'parallel-init.example.invalid';
+  const initialized = await Promise.all(Array.from({length:6}, () => Promise.all([
+    storage.initializeSubscription(otherShop), storage.initializeSettings(otherShop)
+  ])));
+  const [[planRow, rulesRow]] = initialized;
+  assert(initialized.every(([plan, rules]) => plan.id === planRow.id && rules.id === rulesRow.id));
+  assert.equal(planRow.orderLimit,50);
+  await rows("update subscriptions set tier='paid',order_limit=-1,monthly_order_count=7 where shopify_shop_domain=$1",[otherShop]);
+  await rows('update detection_settings set match_phone=true where shop_domain=$1',[otherShop]);
+  const existing = await storage.initializeSubscription(otherShop);
+  assert.deepEqual([existing.id,existing.tier,existing.orderLimit,existing.monthlyOrderCount],[planRow.id,'paid',-1,7]);
+  assert.equal((await storage.initializeSettings(otherShop)).matchPhone,true);
+  await rows('delete from subscriptions where shopify_shop_domain=$1',[otherShop]);
+  await rows('delete from detection_settings where shop_domain=$1',[otherShop]);
+  console.log('PASS concurrent first-use initialization and preservation of existing plan, usage and rules');
 
   async function deliver(id, valid=true) {
     const body = JSON.stringify({id,order_number:id,created_at:new Date().toISOString(),email:'local@example.invalid',
@@ -121,6 +155,143 @@ async function run() {
       return job.state==='completed';
     }, `worker ${id}`);
   }
+  browser = await chromium.launch({executablePath:chrome,chromiumSandbox:true,handleSIGINT:false,handleSIGTERM:false});
+  async function newPage() {
+    const page = await browser.newPage({serviceWorkers:'block'});
+    page.setDefaultTimeout(12000);
+    await page.route('**/*',r=>new URL(r.request().url()).origin===base ? r.continue() : r.abort());
+    page.on('pageerror',e=>failures.push(e.message.slice(0,100)));
+    page.on('response',r=>{if(r.status()>=400) failures.push(`${r.status()} ${new URL(r.url()).pathname}`);});
+    return page;
+  }
+  const {historicalScanService} = await import('../server/services/historical-scan.service.ts');
+  const layout = async page => {
+    for (const width of [1280,390]) {
+      await page.setViewportSize({width,height:844});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),`overflow at ${width}`);
+    }
+  };
+  await rows(`insert into webhook_deliveries (shop_domain,delivery_id,topic,status) values
+    ($1,'other-topic','orders/updated','processed'),($1,'failed-create','orders/create','failed')`,[shop]);
+  for (const bucket of ['matches_found','no_matches','no_orders']) {
+    historyGate = bucket === 'matches_found' ? Promise.withResolvers() : null;
+    history = bucket === 'no_orders' ? [] : [1041,1042].map((id,i)=>({
+      id,order_number:id,created_at:new Date(Date.now()-(10-i)*60000).toISOString(),
+      email:`sample${bucket==='matches_found'?1:id}@example.invalid`,
+      customer:{first_name:i?'Taylor':'Alex',last_name:'Sample'},total_price:'19.00',currency:'USD',
+      line_items:[{title:'Sample',sku:'TEST-SKU',quantity:1,price:'19.00'}]
+    }));
+    const p = await newPage();
+    if (bucket==='no_orders') {
+      await rows("insert into historical_scan_runs (shop_domain,status) values ($1,'failed')",[shop]);
+      await p.route('**/api/historical-scan/latest', r=>r.abort(), {times:1});
+      await p.route('**/api/orders/flagged?*', r=>r.abort(), {times:1});
+    }
+    await p.goto(base);
+    const start=p.getByRole('button',{name:'Start recent-order scan'});
+    await p.getByText('Waiting for the first new order',{exact:false}).waitFor();
+    await p.getByTestId('card-stat-open-flags').waitFor();
+    assert.doesNotMatch(await p.locator('main').innerText(),/Action Required|reinstall|accessible|Matching is off/i);
+    if (bucket==='no_orders') {
+      await p.getByText('Scan status unavailable').waitFor();
+      await p.getByText('Reload flags').waitFor();
+      assert.equal(await start.count(),0);
+      assert.equal(await p.getByText('No open flags right now').count(),0);
+      await p.getByText('Reload flags').click();
+      await p.getByText('Check again',{exact:true}).click();
+      await p.getByText('Retry scan',{exact:true}).waitFor();
+    } else await start.waitFor();
+    await layout(p);
+    assert(await p.getByTestId('scan-card').evaluate(el=>el.getBoundingClientRect().bottom < innerHeight));
+    const t=Date.now();
+    if (bucket==='no_matches') {
+      // Simulate the install callback racing the first dashboard request.
+      await historicalScanService.startOrRetry(shop);
+    } else if (bucket==='no_orders') {
+      await p.route('**/api/historical-scan', r=>r.abort(), {times:1});
+      await p.getByText('Retry scan',{exact:true}).click();
+      await p.getByText('The scan didn’t start.',{exact:false}).waitFor();
+      await p.getByText('Retry scan',{exact:true}).click();
+    } else {
+      await start.click();
+      await p.getByText('This page updates automatically',{exact:false}).waitFor();
+      assert.equal(await p.getByText('No duplicate-looking orders found').count(),0);
+      await p.getByText('Checking the last 60 days of orders…').waitFor();
+      historyGate.resolve();
+    }
+    await p.getByText('60-day order scan complete').waitFor();
+    const elapsed=Date.now()-t;
+    await until(async()=> (await rows("select properties from product_events where event_name='scan_summary_viewed' and shop_domain=$1",[shop])).some(e=>e.properties.statusBucket===bucket),bucket);
+    const [scan]=await rows('select status,orders_fetched,matches_found from historical_scan_runs where shop_domain=$1',[shop]);
+    assert.deepEqual(scan,{status:'completed',orders_fetched:history.length,matches_found:bucket==='matches_found'?1:0});
+    assert.deepEqual(operations,[]);
+    await layout(p);
+    await p.getByText('Order activity and plan limit').click();
+    await p.getByText('0 of 50 flags used this cycle').waitFor();
+    await p.getByText('Order activity and plan limit').click();
+    const review = p.getByTestId('button-review-flagged-orders');
+    if (bucket==='matches_found') {
+      await review.waitFor();
+      assert(await review.evaluate(el=>el.getBoundingClientRect().bottom < innerHeight));
+      assert.match(await review.innerText(),/#1042/);
+      await review.click();
+      const dialog=p.getByTestId('dialog-order-details');
+      await dialog.waitFor();
+      assert.match(await dialog.innerText(),/Same email, Same SKU purchased/);
+      await layout(p);
+      assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await p.getByTestId('button-dismiss-order').click();
+      await p.getByText('Shopify tags will not change.',{exact:false}).waitFor();
+      await p.getByTestId('button-confirm-dismiss').click();
+      await p.getByText('1 group of similar orders found',{exact:false}).waitFor();
+      await p.getByText('No open flags right now').waitFor();
+      assert.equal(await review.count(),0);
+      await p.reload();
+      await p.getByText('1 group of similar orders found',{exact:false}).waitFor();
+      assert.deepEqual(await rows("select event_name from product_events where event_name != 'dashboard_opened' order by occurred_at"),
+        [{event_name:'scan_summary_viewed'},{event_name:'match_review_opened'}]);
+    } else {
+      await p.getByText(bucket==='no_orders'?'No orders were available':'2 orders checked · none flagged.',{exact:false}).waitFor();
+      assert.equal(await review.count(),0);
+    }
+    console.log('PASS',bucket,elapsed,'ms');
+    if(bucket==='no_matches') {
+      await p.getByTestId('button-adjust-settings').click();
+      await p.getByTestId('switch-match-phone').waitFor();
+      await layout(p);
+      await p.getByTestId('switch-match-email').click();
+      await p.getByText('With only address matching on',{exact:false}).waitFor();
+      await p.getByTestId('switch-match-sku').click();
+      assert.equal(await p.getByText('With only address matching on',{exact:false}).count(),0);
+      await p.getByTestId('button-save-settings').click();
+      await p.getByText('Settings saved',{exact:true}).first().waitFor();
+      assert.deepEqual(await rows('select match_email,match_sku from detection_settings where shop_domain=$1',[shop]),[{match_email:false,match_sku:true}]);
+      await p.getByTestId('tab-notifications').click();
+      await p.getByText('Not Registered',{exact:true}).waitFor();
+      assert.doesNotMatch(await p.locator('main').innerText(),/reinstall/i);
+      await p.getByRole('button',{name:'Open navigation'}).click();
+      await p.getByRole('link',{name:'Subscription'}).click();
+      await p.getByText('Plan Comparison').waitFor();
+      await layout(p);
+      assert.match(await p.locator('main').innerText(),/first 60-day scan is included/);
+      assert.match(await p.locator('main').innerText(),/\$7\.99\/month/);
+      await p.goto(base);
+      await p.getByText('Matching rules: shipping address, SKU',{exact:false}).waitFor();
+      await rows('update detection_settings set match_address=false,match_sku=false where shop_domain=$1',[shop]);
+      await p.reload();
+      await p.getByTestId('button-configure-detection').waitFor();
+      assert.equal(await p.getByText('Waiting for the first new order',{exact:false}).count(),0);
+    }
+    assert.deepEqual(operations,[]);
+    assert.deepEqual(await rows('select monthly_order_count from subscriptions'),[{monthly_order_count:0}]);
+    await p.close();
+    // Reset just this synthetic shop inside the disposable cluster.
+    for (const table of ['product_events','audit_logs','orders','historical_scan_runs','detection_settings']) {
+      await rows(`delete from ${table} where shop_domain=$1`,[shop]);
+    }
+  }
+  history = undefined;
+  await rows("delete from webhook_deliveries where shop_domain=$1 and delivery_id in ('other-topic','failed-create')",[shop]);
   await deliver(1075,false);
   await deliver(1076);
   await deliver(1077);
@@ -141,16 +312,12 @@ async function run() {
 
   // Age just this fixture. Do not force the prompt: it must need review evidence.
   await rows("update subscriptions set created_at=now()-interval '4 days' where shopify_shop_domain=$1",[shop]);
-  browser = await chromium.launch({executablePath:chrome,chromiumSandbox:true,handleSIGINT:false,handleSIGTERM:false});
-  const page = await browser.newPage({serviceWorkers:'block'});
-  page.setDefaultTimeout(12000);
-  await page.route('**/*',r=>new URL(r.request().url()).origin===base ? r.continue() : r.abort());
-  page.on('pageerror',e=>failures.push(e.message.slice(0,100)));
-  page.on('response',r=>{if(r.status()>=400) failures.push(`${r.status()} ${new URL(r.url()).pathname}`);});
+  const page = await newPage();
   const prompt = () => page.waitForResponse(r=>r.url()===base+'/api/review-prompt' && r.request().method()==='GET');
   const before = prompt();
   await page.goto(base);
   assert.equal((await (await before).json()).showPrompt,false);
+  await page.getByText('Shopify has sent a new order',{exact:false}).waitFor();
   await page.getByTestId(`row-order-${second.id}`).click();
   await page.getByTestId('button-dismiss-order').click();
   const response = page.waitForResponse(r=>r.url()===`${base}/api/orders/${second.id}/dismiss` && r.request().method()==='POST');
@@ -183,6 +350,7 @@ async function run() {
 try {
   await run();
 } finally {
+  historyGate?.resolve();
   try {
     await browser?.close();
     await vite?.close();

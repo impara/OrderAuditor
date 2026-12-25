@@ -14,6 +14,7 @@ import { trackProductEvent } from "@/lib/productTelemetry";
 type HistoricalScan = {
   id: string;
   status: "queued" | "running" | "completed" | "failed";
+  requestedAt: string;
   ordersFetched: number;
   matchesFound: number;
   flaggedOrders: number;
@@ -24,10 +25,10 @@ type HistoricalScan = {
   errorMessage: string | null;
 };
 
-export function HistoricalScanCard({ openFlagCount }: { openFlagCount?: number }) {
+export function HistoricalScanCard({ reviewAction }: { reviewAction?: ReactNode }) {
   const queryClient = useQueryClient();
   const invalidatedRun = useRef<string | null>(null);
-  const { data: scan, isLoading } = useQuery<HistoricalScan | null>({
+  const { data: scan, isLoading, isError, isFetching, refetch } = useQuery<HistoricalScan | null>({
     queryKey: ["/api/historical-scan/latest"],
     queryFn: async () => {
       const response = await apiRequest("GET", "/api/historical-scan/latest");
@@ -35,7 +36,9 @@ export function HistoricalScanCard({ openFlagCount }: { openFlagCount?: number }
     },
     refetchInterval: (query) => {
       const status = (query.state.data as HistoricalScan | null | undefined)?.status;
-      return status === "queued" || status === "running" ? 2500 : false;
+      // Shopify's callback starts the first scan asynchronously, sometimes after our first GET.
+      const awaitingStart = query.state.data === null && query.state.dataUpdateCount < 4;
+      return status === "queued" || status === "running" || awaitingStart ? 2500 : false;
     },
   });
 
@@ -44,9 +47,7 @@ export function HistoricalScanCard({ openFlagCount }: { openFlagCount?: number }
       const response = await apiRequest("POST", "/api/historical-scan");
       return response.json();
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/historical-scan/latest"] });
-    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["/api/historical-scan/latest"] }),
   });
 
   useEffect(() => {
@@ -75,12 +76,12 @@ export function HistoricalScanCard({ openFlagCount }: { openFlagCount?: number }
   }, [scan?.id, scan?.status, scan?.ordersFetched, scan?.matchesFound]);
 
   if (isLoading) {
-    return null;
+    return <p role="status" className="mb-4 text-sm">Checking scan status…</p>;
   }
 
   let icon = <Search className="h-5 w-5 text-primary" />;
-  let title = "Checking your recent orders is ready";
-  let description = "Run a read-only check of the last 60 days of orders.";
+  let title = "Check your last 60 days of orders";
+  let description = "Find orders worth a second look. This one-time scan won’t change Shopify orders or use your plan’s flag allowance.";
   let action: ReactNode = (
     <Button
       size="sm"
@@ -91,20 +92,26 @@ export function HistoricalScanCard({ openFlagCount }: { openFlagCount?: number }
     </Button>
   );
 
-  if (scan?.status === "queued" || scan?.status === "running") {
+  if (isError) {
+    icon = <AlertTriangle className="h-5 w-5 text-amber-600" />;
+    title = "Scan status unavailable";
+    description = "Check the status again before starting another scan.";
+    action = <Button size="sm" variant="outline" disabled={isFetching} onClick={() => refetch()}>Check again</Button>;
+  } else if (scan?.status === "queued" || scan?.status === "running") {
     icon = <Loader2 className="h-5 w-5 animate-spin text-primary" />;
-    title = "Scanning your recent orders…";
-    description = "This read-only check runs in the background. You can keep using the app.";
+    title = scan.status === "queued" ? "60-day scan queued" : "Checking the last 60 days of orders…";
+    description = "This page updates automatically. You can leave and come back. The scan won’t change Shopify orders or use your flag allowance.";
     action = null;
   } else if (scan?.status === "completed") {
     icon = <CheckCircle2 className="h-5 w-5 text-green-600" />;
-    title = "60-day order scan complete";
+    title = scan.candidateCapExceeded ? "60-day scan: partial results" : "60-day order scan complete";
+    if (scan.candidateCapExceeded) icon = <AlertTriangle className="h-5 w-5 text-amber-600" />;
     description = formatHistoricalScanDescription(scan);
-    action = null;
+    action = scan.flaggedOrders > 0 ? reviewAction : null;
   } else if (scan?.status === "failed") {
     icon = <AlertTriangle className="h-5 w-5 text-amber-600" />;
     title = "We couldn’t complete the recent-order scan";
-    description = scan.errorMessage || "Retry the same read-only scan window.";
+    description = "Retry the same 60-day window. The scan won’t change Shopify orders.";
     action = (
       <Button
         size="sm"
@@ -118,25 +125,28 @@ export function HistoricalScanCard({ openFlagCount }: { openFlagCount?: number }
   }
 
   return (
-    <Card className="mb-6">
+    <Card className="mb-4 border-primary/25 bg-primary/[0.03]" data-testid="scan-card">
       <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5">{icon}</div>
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="mt-0.5" aria-hidden>{icon}</div>
           <div>
-            <h2 className="text-sm font-semibold">{title}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-            {scan?.status === "completed" && scan.flaggedOrders > 0 && openFlagCount !== undefined && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {openFlagCount} {openFlagCount === 1 ? "order currently needs" : "orders currently need"} review in total.
-              </p>
+            <div role="status" aria-atomic="true">
+              <h2 className="text-base font-semibold">{title}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+              {!isError && scan?.status === "completed" && (
+                <p className="mt-1 text-xs text-muted-foreground">Initial scan through {new Date(scan.requestedAt).toLocaleDateString()} · No changes to Shopify orders</p>
+              )}
+            </div>
+            {startMutation.isError && !isError && (!scan || scan.status === "failed") && (
+              <p role="alert" className="mt-2 text-sm text-destructive">The scan didn’t start. Try again or contact support if this continues.</p>
             )}
-            {scan?.status === "completed" && (
+            {!isError && scan?.status === "completed" && (
               <details className="mt-2 text-xs text-muted-foreground">
                 <summary className="w-fit cursor-pointer font-medium text-foreground">
                   How matching works
                 </summary>
                 <p className="mt-1 max-w-2xl">
-                  Duplicate Guard compares order details such as email, phone, shipping address, customer name, and SKU. Matches are signals for review—not automatic decisions.
+                  The first scan compares email, phone, shipping address and SKU. A matching name can add points. It does not tag orders or count toward your plan limit. Your settings control which details to compare on new orders.
                 </p>
               </details>
             )}

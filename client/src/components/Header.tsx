@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Flag, Menu } from "lucide-react";
 import { useLocation } from "wouter";
 import { QuotaHeaderBadge } from "@/components/QuotaHeaderBadge";
@@ -48,11 +48,12 @@ export function Header() {
                         <div className="md:hidden">
                             <Sheet>
                                 <SheetTrigger asChild>
-                                    <Button variant="ghost" size="icon">
+                                    <Button variant="ghost" size="icon" aria-label="Open navigation">
                                         <Menu className="h-5 w-5" />
                                     </Button>
                                 </SheetTrigger>
-                                <SheetContent side="right">
+                                <SheetContent side="right" aria-describedby={undefined}>
+                                    <SheetTitle className="sr-only">Navigation</SheetTitle>
                                     <div className="flex flex-col gap-4 mt-8">
                                         <NavLinks />
                                     </div>

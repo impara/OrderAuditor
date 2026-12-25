@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/use-toast";
-import { AlertCircle, DollarSign, Clock, Flag, Package, MapPin, Mail, Phone, Calendar, X, ChevronLeft, ChevronRight, CheckCircle2, ArrowRight, Info } from "lucide-react";
+import { AlertCircle, DollarSign, Clock, Flag, Package, MapPin, Mail, Phone, Calendar, X, ChevronLeft, ChevronRight, ArrowRight, Info } from "lucide-react";
 import type { Order, DashboardStats } from "@shared/schema";
 import { format } from "date-fns";
 import { useEffect, useState } from "react";
@@ -18,7 +18,7 @@ import { Header } from "@/components/Header";
 import { QuotaWarningBanner } from "@/components/QuotaWarningBanner";
 import { HistoricalScanCard } from "@/components/HistoricalScanCard";
 import { ReviewPromptBanner } from "@/components/ReviewPromptBanner";
-import { OnboardingChecklist, isOnboardingFullyHealthy, type OnboardingStatus } from "@/components/OnboardingChecklist";
+import { OnboardingChecklist, type OnboardingStatus } from "@/components/OnboardingChecklist";
 import { trackProductEvent } from "@/lib/productTelemetry";
 
 const FLAGGED_ORDERS_PAGE_SIZE = 50;
@@ -61,72 +61,14 @@ function ReviewScoreBadge({ score }: { score: number }) {
   return <Badge variant="secondary" className="whitespace-nowrap" title={title} data-testid="badge-confidence-low">Below threshold · {score}/100</Badge>;
 }
 
-function MonitoringActiveBanner({
-  status,
-  stats,
-}: {
-  status?: OnboardingStatus;
-  stats?: DashboardStats;
-}) {
-  if (!status || !isOnboardingFullyHealthy(status)) return null;
-
-  const ordersCheckedLabel =
-    status.totalOrdersProcessed === 1
-      ? "1 order checked"
-      : `${status.totalOrdersProcessed} orders checked`;
-  const reviewButtonLabel = stats?.totalFlagged === 1
-    ? "Review 1 order"
-    : `Review ${stats?.totalFlagged ?? 0} orders`;
-  const hasFlags = Boolean(stats?.totalFlagged);
-
+function EmptyState() {
   return (
-    <Card className="mb-6 border-green-200 bg-green-50/70 dark:border-green-900/50 dark:bg-green-950/20">
-      <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">Connected and checking new orders</h2>
-            <p className="text-xs text-muted-foreground">
-              {ordersCheckedLabel} in total · {hasFlags ? `${stats?.totalFlagged} ${stats?.totalFlagged === 1 ? "order needs" : "orders need"} review` : "No duplicate-looking matches found"}
-            </p>
-          </div>
-        </div>
-        {hasFlags ? (
-          <Button size="sm" asChild data-testid="button-review-flagged-orders">
-            <a href="#flagged-orders">
-              {reviewButtonLabel}
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </a>
-          </Button>
-        ) : (
-          <Badge variant="secondary" className="w-fit text-xs">
-            Live · No matches found
-          </Badge>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function EmptyState({ ordersChecked }: { ordersChecked?: number }) {
-  const hasCheckedOrders = typeof ordersChecked === "number" && ordersChecked > 0;
-  const emptyStateCopy = hasCheckedOrders
-    ? `${ordersChecked} ${ordersChecked === 1 ? "order" : "orders"} checked so far. That's good. We're watching new orders as they arrive.`
-    : "Waiting for your first order. We'll check it automatically when it arrives.";
-
-  return (
-    <Card className="mt-4 border-dashed">
-      <CardContent className="flex flex-col items-center justify-center py-16 px-4">
-        <div className="rounded-full bg-muted p-4 mb-4">
-          <Package className="h-8 w-8 text-muted-foreground" />
-        </div>
-        <h3 className="text-lg font-semibold mb-2">No duplicate-looking orders found</h3>
-        <p className="text-sm text-muted-foreground text-center max-w-md mb-4">
-          {emptyStateCopy}
+    <Card className="border-dashed">
+      <CardContent className="p-4">
+        <h2 className="text-sm font-semibold">No open flags right now</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          When an order appears here, open it to see what matched. Check whether the buyer meant to order twice before you ship. A flag doesn’t pause fulfillment.
         </p>
-        <Button variant="outline" asChild data-testid="button-adjust-settings">
-          <a href={`/settings${window.location.search}`}>Review detection criteria</a>
-        </Button>
       </CardContent>
     </Card>
   );
@@ -141,10 +83,10 @@ function DetectionGuide() {
           <div className="space-y-1">
             <h2 className="text-sm font-semibold">How flags are decided</h2>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Your selected match rules contribute to each order’s review score. Orders scoring 70 or higher are flagged for review before fulfillment.
+              The first scan checks all matching criteria. For new orders, you choose which rules to use. A score of 70 or more flags an order for review.
             </p>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              The score measures match strength—not the probability of fraud. Each flag shows which details matched, such as email, phone, shipping address, customer name, or SKU.
+              The score measures how closely two orders match. It isn’t a fraud probability. Open a flag to see which details matched.
             </p>
           </div>
         </div>
@@ -178,6 +120,9 @@ function OrderDetailsModal({ order, isOpen, onClose }: { order: Order; isOpen: b
       // Invalidate queries to refresh the list
       queryClient.invalidateQueries({ queryKey: ['/api/orders/flagged'] });
       queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
+      if (order.flagSource === 'historical') {
+        queryClient.invalidateQueries({ queryKey: ['/api/historical-scan/latest'] });
+      }
 
       toast(tagRemoval === "unconfirmed" ? {
         title: "Order dismissed. Check the Shopify tag.",
@@ -217,7 +162,10 @@ function OrderDetailsModal({ order, isOpen, onClose }: { order: Order; isOpen: b
           <DialogHeader>
             <DialogTitle className="text-xl">Order #{order.orderNumber} Details</DialogTitle>
             <DialogDescription>
-              Review detailed information about this flagged order
+              {order.flagSource === "historical"
+                ? "The first scan found this match. It didn’t change the order in Shopify."
+                : "A flag doesn’t pause fulfillment. Check both orders before shipping."}
+              {" "}If both orders were intentional, dismiss the flag. This won’t cancel the order.
             </DialogDescription>
           </DialogHeader>
 
@@ -228,11 +176,11 @@ function OrderDetailsModal({ order, isOpen, onClose }: { order: Order; isOpen: b
                 Duplicate Detection
               </h3>
               <div className="bg-muted/50 rounded-md p-4 space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm text-muted-foreground">Review Score</span>
                   {order.matchConfidence != null && <ReviewScoreBadge score={order.matchConfidence} />}
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm text-muted-foreground">Match Evidence</span>
                   <span className="text-sm font-medium">{order.matchReason}</span>
                 </div>
@@ -473,6 +421,7 @@ function FlaggedOrdersPagination({
 
 function FlaggedOrdersTable({
   orders,
+  onReview,
   total,
   limit,
   offset,
@@ -480,14 +429,13 @@ function FlaggedOrdersTable({
   onNextPage,
 }: {
   orders: Order[];
+  onReview: (order: Order) => void;
   total: number;
   limit: number;
   offset: number;
   onPreviousPage: () => void;
   onNextPage: () => void;
 }) {
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-
   return (
     <>
       {/* Desktop Table View */}
@@ -512,7 +460,7 @@ function FlaggedOrdersTable({
                 <TableRow
                   key={order.id}
                   className="hover-elevate cursor-pointer"
-                  onClick={() => setSelectedOrder(order)}
+                  onClick={() => onReview(order)}
                   data-testid={`row-order-${order.id}`}
                 >
                   <TableCell className="font-semibold" data-testid={`text-order-number-${order.id}`}>
@@ -553,7 +501,7 @@ function FlaggedOrdersTable({
                       variant="ghost"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setSelectedOrder(order);
+                        onReview(order);
                       }}
                       data-testid={`button-view-details-${order.id}`}
                     >
@@ -574,7 +522,7 @@ function FlaggedOrdersTable({
           <MobileOrderCard
             key={order.id}
             order={order}
-            onClick={() => setSelectedOrder(order)}
+            onClick={() => onReview(order)}
           />
         ))}
       </div>
@@ -587,13 +535,6 @@ function FlaggedOrdersTable({
         onNext={onNextPage}
       />
 
-      {selectedOrder && (
-        <OrderDetailsModal
-          order={selectedOrder}
-          isOpen={!!selectedOrder}
-          onClose={() => setSelectedOrder(null)}
-        />
-      )}
     </>
   );
 }
@@ -606,6 +547,7 @@ type FlaggedOrdersResponse = {
 };
 
 export default function Dashboard() {
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [flaggedOrdersPage, setFlaggedOrdersPage] = useState(0);
   const flaggedOrdersOffset = flaggedOrdersPage * FLAGGED_ORDERS_PAGE_SIZE;
 
@@ -621,12 +563,12 @@ export default function Dashboard() {
     refetchInterval: 30000,
   });
 
-  const { data: onboardingStatus } = useQuery<OnboardingStatus>({
+  const onboarding = useQuery<OnboardingStatus>({
     queryKey: ["/api/onboarding/status"],
     refetchInterval: 30000,
   });
 
-  const { data: flaggedOrdersData, isLoading: ordersLoading } = useQuery<FlaggedOrdersResponse>({
+  const flagged = useQuery<FlaggedOrdersResponse>({
     queryKey: ['/api/orders/flagged', flaggedOrdersPage],
     queryFn: async () => {
       const response = await apiRequest(
@@ -638,7 +580,9 @@ export default function Dashboard() {
     refetchInterval: 30000,
   });
 
+  const flaggedOrdersData = flagged.data;
   const orders = flaggedOrdersData?.orders ?? [];
+  const firstFlag = orders.find(order => order.flagSource === 'historical');
   const totalFlaggedOrders = flaggedOrdersData?.total ?? 0;
   const currentLimit = flaggedOrdersData?.limit ?? FLAGGED_ORDERS_PAGE_SIZE;
   const currentOffset = flaggedOrdersData?.offset ?? flaggedOrdersOffset;
@@ -646,11 +590,10 @@ export default function Dashboard() {
   useEffect(() => {
     if (
       flaggedOrdersData &&
-      flaggedOrdersData.total > 0 &&
       flaggedOrdersData.orders.length === 0 &&
       flaggedOrdersPage > 0
     ) {
-      setFlaggedOrdersPage((page) => Math.max(page - 1, 0));
+      setFlaggedOrdersPage((page) => flaggedOrdersData.total === 0 ? 0 : Math.max(page - 1, 0));
     }
   }, [flaggedOrdersData, flaggedOrdersPage]);
 
@@ -659,9 +602,33 @@ export default function Dashboard() {
       <Header />
 
       <main className="container mx-auto px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 md:pb-6">
-        <OnboardingChecklist />
-        <MonitoringActiveBanner status={onboardingStatus} stats={stats} />
         <QuotaWarningBanner />
+        <HistoricalScanCard reviewAction={!flagged.isError && firstFlag && (
+          <Button size="sm" onClick={() => setSelectedOrder(firstFlag)} data-testid="button-review-flagged-orders">
+            Review order #{firstFlag.orderNumber} <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
+        )} />
+        {onboarding.isError ? (
+          <p role="alert" className="mb-4 text-sm">Couldn’t load new order settings. <button className="underline" onClick={() => onboarding.refetch()}>Check settings again</button></p>
+        ) : onboarding.data && <OnboardingChecklist status={onboarding.data} />}
+        <div id="flagged-orders" className="mb-6 scroll-mt-24">
+          {flagged.isError ? (
+            <p role="alert" className="text-sm">Couldn’t load open flags. <button className="underline" onClick={() => flagged.refetch()}>Reload flags</button></p>
+          ) : flagged.isLoading || (!orders.length && totalFlaggedOrders > 0) ? (
+            <Skeleton className="h-32 w-full" />
+          ) : orders.length > 0 ? (
+            <FlaggedOrdersTable
+              orders={orders}
+              onReview={setSelectedOrder}
+              total={totalFlaggedOrders}
+              limit={currentLimit}
+              offset={currentOffset}
+              onPreviousPage={() => setFlaggedOrdersPage((page) => Math.max(page - 1, 0))}
+              onNextPage={() => setFlaggedOrdersPage((page) => page + 1)}
+            />
+          ) : <EmptyState />}
+        </div>
+        {selectedOrder && <OrderDetailsModal order={selectedOrder} isOpen onClose={() => setSelectedOrder(null)} />}
         <ReviewPromptBanner />
         {statsLoading ? (
           <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -676,36 +643,13 @@ export default function Dashboard() {
         ) : stats ? (
           <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <StatsCard title="Open Flags" value={stats.totalFlagged} icon={AlertCircle} context="Needs review" />
-            <StatsCard title="Orders Checked" value={onboardingStatus?.totalOrdersProcessed ?? "-"} icon={Package} context="In total" />
+            <StatsCard title="Orders Checked" value={onboarding.data?.totalOrdersProcessed ?? "-"} icon={Package} context="In total" />
             <StatsCard title="Value of Flagged Orders" value={`$${stats.potentialDuplicateValue.toLocaleString()}`} icon={DollarSign} context="Open flags" />
             <StatsCard title="Flagged Today" value={stats.ordersFlaggedToday} icon={Flag} context="Since midnight" />
             <StatsCard title="Average Resolution Time" value={stats.averageResolutionTime > 0 ? `${stats.averageResolutionTime}h` : "—"} icon={Clock} context={stats.averageResolutionTime > 0 ? "All resolved flags" : "No resolved flags yet"} />
           </div>
         ) : null}
-        <HistoricalScanCard openFlagCount={stats?.totalFlagged} />
         <DetectionGuide />
-        <div id="flagged-orders" className="scroll-mt-24">
-          {ordersLoading ? (
-            <Card>
-              <CardContent className="p-6">
-                <Skeleton className="h-64 w-full" />
-              </CardContent>
-            </Card>
-          ) : orders && orders.length > 0 ? (
-            <FlaggedOrdersTable
-              orders={orders}
-              total={totalFlaggedOrders}
-              limit={currentLimit}
-              offset={currentOffset}
-              onPreviousPage={() =>
-                setFlaggedOrdersPage((page) => Math.max(page - 1, 0))
-              }
-              onNextPage={() => setFlaggedOrdersPage((page) => page + 1)}
-            />
-          ) : (
-            <EmptyState ordersChecked={onboardingStatus?.totalOrdersProcessed} />
-          )}
-          </div>
       </main>
     </div>
   );

@@ -403,7 +403,7 @@ function SubscriptionPage() {
           <Card>
             <CardHeader>
               <CardTitle>Plan Comparison</CardTitle>
-              <CardDescription>Choose the plan that works for you</CardDescription>
+              <CardDescription>The first 60-day scan is included on both plans. It does not use any of your flags for new orders.</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
@@ -427,7 +427,7 @@ function SubscriptionPage() {
                     </li>
                     <li className="flex items-center gap-2">
                       <X className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-muted-foreground">Email/Slack notifications</span>
+                      <span className="text-muted-foreground">Email and Slack alerts aren’t included</span>
                     </li>
                   </ul>
                 </div>
@@ -438,7 +438,7 @@ function SubscriptionPage() {
                       <h3 className="font-semibold">Unlimited</h3>
                       {isPaid && <Badge>Current</Badge>}
                     </div>
-                    <span className="text-2xl font-bold">$7.99</span>
+                    <span className="text-xl font-bold">$7.99<span className="text-sm font-normal">/month</span></span>
                   </div>
                   <ul className="space-y-2 text-sm">
                     <li className="flex items-center gap-2">

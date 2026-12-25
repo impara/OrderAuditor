@@ -10,14 +10,20 @@ export function WelcomeBanner() {
   const [isDismissed, setIsDismissed] = useState(true);
 
   useEffect(() => {
-    // Check if banner was previously dismissed
-    const dismissed = localStorage.getItem(STORAGE_KEY) === "true";
-    setIsDismissed(dismissed);
+    try {
+      setIsDismissed(localStorage.getItem(STORAGE_KEY) === "true");
+    } catch {
+      setIsDismissed(false);
+    }
   }, []);
 
   const handleDismiss = () => {
-    localStorage.setItem(STORAGE_KEY, "true");
     setIsDismissed(true);
+    try {
+      localStorage.setItem(STORAGE_KEY, "true");
+    } catch {
+      // Embedded browsers may disallow storage. Keep this page usable.
+    }
   };
 
   if (isDismissed) {
@@ -30,14 +36,10 @@ export function WelcomeBanner() {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex-1">
             <p className="text-sm font-medium text-foreground mb-1">
-              Welcome to Duplicate Guard!
+              Which orders should you compare?
             </p>
             <p className="text-sm text-muted-foreground">
-              Configure your detection rules below. Tap or hover over the{" "}
-              <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-muted text-muted-foreground text-xs mx-1">
-                i
-              </span>{" "}
-              icons for help.
+              If buyers order by phone, turn on phone matching. For a sample campaign, compare the shipping address and SKU. Save your changes below.
             </p>
           </div>
           <Button
