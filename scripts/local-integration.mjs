@@ -159,6 +159,8 @@ async function run() {
   async function newPage() {
     const page = await browser.newPage({serviceWorkers:'block'});
     page.setDefaultTimeout(12000);
+    // Vite transforms the app on navigation. Keep UI action timeouts independent.
+    page.setDefaultNavigationTimeout(60000);
     await page.route('**/*',r=>new URL(r.request().url()).origin===base ? r.continue() : r.abort());
     page.on('pageerror',e=>failures.push(e.message.slice(0,100)));
     page.on('response',r=>{if(r.status()>=400) failures.push(`${r.status()} ${new URL(r.url()).pathname}`);});
@@ -238,8 +240,28 @@ async function run() {
       const dialog=p.getByTestId('dialog-order-details');
       await dialog.waitFor();
       assert.match(await dialog.innerText(),/Same email, Same SKU purchased/);
+      await dialog.getByText('SKU contributed to this match but is off for new orders.',{exact:false}).waitFor();
+      assert.match(await dialog.innerText(),/Selected rules for new orders: email, shipping address\./);
       await layout(p);
-      assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      const widths = await dialog.evaluate(async el => {
+        await document.fonts.ready;
+        await Promise.all(el.getAnimations().map(animation => animation.finished));
+        return [el.scrollWidth, el.clientWidth];
+      });
+      assert.equal(widths[0], widths[1], `Mobile dialog scroll/client widths: ${widths}`);
+      await dialog.getByRole('link',{name:'Review matching rules'}).click();
+      const sku=p.getByTestId('switch-match-sku');
+      await sku.waitFor();
+      assert.equal(await sku.getAttribute('aria-checked'),'false');
+      await sku.click();
+      await p.getByTestId('button-save-settings').click();
+      await p.getByText('Settings saved',{exact:true}).first().waitFor();
+      await p.goto(base);
+      await p.getByText('Matching rules: email, shipping address, SKU',{exact:false}).waitFor();
+      await review.click();
+      await dialog.waitFor();
+      assert.match(await dialog.innerText(),/Selected rules for new orders: email, shipping address, SKU\./);
+      assert.doesNotMatch(await dialog.innerText(),/off for new orders/);
       await p.getByTestId('button-dismiss-order').click();
       await p.getByText('Shopify tags will not change.',{exact:false}).waitFor();
       await p.getByTestId('button-confirm-dismiss').click();
@@ -274,6 +296,8 @@ async function run() {
       await p.getByText('Plan Comparison').waitFor();
       await layout(p);
       assert.match(await p.locator('main').innerText(),/first 60-day scan is included/);
+      assert.match(await p.locator('main').innerText(),/Same matching rules as Unlimited, including SKU/);
+      assert.match(await p.locator('main').innerText(),/Optional email and Slack alerts/);
       assert.match(await p.locator('main').innerText(),/\$7\.99\/month/);
       await p.goto(base);
       await p.getByText('Matching rules: shipping address, SKU',{exact:false}).waitFor();
@@ -319,6 +343,7 @@ async function run() {
   assert.equal((await (await before).json()).showPrompt,false);
   await page.getByText('Shopify has sent a new order',{exact:false}).waitFor();
   await page.getByTestId(`row-order-${second.id}`).click();
+  assert.doesNotMatch(await page.getByTestId('dialog-order-details').innerText(),/Selected rules for new orders|Review matching rules/);
   await page.getByTestId('button-dismiss-order').click();
   const response = page.waitForResponse(r=>r.url()===`${base}/api/orders/${second.id}/dismiss` && r.request().method()==='POST');
   await page.getByTestId('button-confirm-dismiss').click();
@@ -332,10 +357,15 @@ async function run() {
   assert.deepEqual(audit.map(r=>[r.action,r.details.tagRemoval]),[['dismissed','confirmed']]);
   await until(async () => (await rows("select id from product_events where event_name='match_review_opened' and shop_domain=$1",[shop])).length===1, 'review event');
   await page.setViewportSize({width:390,height:844});
+  const eligible = prompt();
   await page.reload();
+  assert.equal((await (await eligible).json()).showPrompt,true);
   const defer = page.waitForResponse(r=>r.url()===base+'/api/review-prompt' && r.request().method()==='POST');
+  // Deferring invalidates the query. Finish that GET before observing a fresh page load.
+  const refreshed = prompt();
   await page.getByRole('button',{name:'Maybe later'}).click();
   assert.equal((await (await defer).json()).prompt.showPrompt,false);
+  assert.equal((await (await refreshed).json()).showPrompt,false);
   const after = prompt();
   await page.reload();
   assert.equal((await (await after).json()).showPrompt,false);

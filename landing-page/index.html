@@ -126,7 +126,8 @@
         
         /* Pricing */
         .pricing { padding: 100px 0; background: var(--white); }
-        .pricing-card { border: 1px solid var(--border); border-radius: 16px; padding: 40px; text-align: left; position: relative; background: var(--white); }
+        .pricing-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 16px; padding: 40px; text-align: left; background: var(--white); }
+        .pricing-card .btn { margin-top: auto; }
         .pricing-card.featured { border: 2px solid var(--primary); box-shadow: 0 8px 24px rgba(0,128,96,0.1); }
         .pricing-header { margin-bottom: 24px; }
         .price { font-size: 2.5rem; font-weight: 800; color: var(--text-main); }
@@ -411,8 +412,8 @@
     <section class="pricing">
         <div class="container">
             <div class="text-center mb-4">
-                <h2>Simple, Transparent Pricing</h2>
-                <p>Start for free. Upgrade as you grow.</p>
+                <h2>Choose how you review orders</h2>
+                <p>Both plans include the same matching rules. The first 60-day scan uses no flags.</p>
             </div>
             <div class="grid grid-2" style="max-width: 900px; margin: 0 auto;">
                 <!-- Free Plan -->
@@ -421,7 +422,7 @@
                         <span class="plan-name">Free Plan</span>
                         <div class="price">$0<span class="period">/month</span></div>
                     </div>
-                    <p>Perfect for small stores just getting started.</p>
+                    <p>Check the dashboard before you pack.</p>
                     <ul class="features-list">
                         <li>
                             <svg class="check-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
@@ -429,11 +430,11 @@
                         </li>
                         <li>
                             <svg class="check-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                            Basic Duplicate Detection
+                            Choose which details to match, including SKU
                         </li>
                         <li>
                             <svg class="check-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                            Dashboard Access
+                            Review flags in the dashboard
                         </li>
                     </ul>
                     <a
@@ -446,30 +447,29 @@
                     </a>
                 </div>
 
-                <!-- Pro Plan (Featured — the one we want them to pick) -->
+                <!-- Unlimited Plan -->
                 <div class="pricing-card featured">
-                    <div style="position: absolute; top: -14px; left: 50%; transform: translateX(-50%); background: var(--primary); color: white; padding: 4px 16px; border-radius: 100px; font-size: 0.8rem; font-weight: 600;">Most Popular</div>
                     <div class="pricing-header">
                         <span class="plan-name" style="color: var(--primary);">Unlimited Plan</span>
                         <div class="price">$7.99<span class="period">/month</span></div>
                     </div>
-                    <p>For growing stores that need complete peace of mind.</p>
+                    <p>Get alerts between packing runs or keep checking after 50 flags.</p>
                     <ul class="features-list">
                         <li>
                             <svg class="check-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                            <strong>Unlimited</strong> orders
+                            Unlimited duplicate flags
                         </li>
                         <li>
                             <svg class="check-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                            Email &amp; Slack Notifications
+                            Optional email and Slack alerts
                         </li>
                         <li>
                             <svg class="check-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                            Priority Support
+                            Choose the minimum score for alerts
                         </li>
                         <li>
                             <svg class="check-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                            Advanced Matching Rules
+                            Priority support
                         </li>
                     </ul>
                     <a
@@ -478,7 +478,7 @@
                         style="width: 100%; text-align: center;"
                         data-cta="pricing_pro"
                     >
-                        Protect My Store
+                        View on Shopify
                     </a>
                 </div>
 
@@ -499,8 +499,12 @@
                     <div class="faq-answer">Duplicate Guard compares new orders with recent orders in your chosen time window. For example, with email and SKU matching on, two orders with the same email and a shared SKU can trigger a flag. A shared SKU alone is not enough.</div>
                 </div>
                 <div class="faq-item">
-                    <div class="faq-question">Does it work on the free plan?</div>
-                    <div class="faq-answer">Yes! The free plan includes full duplicate detection for up to 50 duplicates per month. It's perfect for testing the app or for stores with lower volume.</div>
+                    <div class="faq-question">Does the free plan count every order?</div>
+                    <div class="faq-answer">No. Only new orders flagged for review count. If you have 1,000 orders and 10 flags, you’ve used 10 of 50 flags. At 50, new order checks pause until the next usage cycle unless you upgrade.</div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question">Will new orders match the same way as the first scan?</div>
+                    <div class="faq-answer">The first scan checks email, phone, shipping address and SKU. New orders start with email and shipping address. If two sample orders matched on address and SKU, check that both rules are on in Settings. You can do this on either plan.</div>
                 </div>
                 <div class="faq-item">
                     <div class="faq-question">Will a flag stop my warehouse from shipping?</div>

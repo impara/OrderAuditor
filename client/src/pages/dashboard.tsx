@@ -18,7 +18,7 @@ import { Header } from "@/components/Header";
 import { QuotaWarningBanner } from "@/components/QuotaWarningBanner";
 import { HistoricalScanCard } from "@/components/HistoricalScanCard";
 import { ReviewPromptBanner } from "@/components/ReviewPromptBanner";
-import { OnboardingChecklist, type OnboardingStatus } from "@/components/OnboardingChecklist";
+import { OnboardingChecklist, newOrderRules, type OnboardingStatus } from "@/components/OnboardingChecklist";
 import { trackProductEvent } from "@/lib/productTelemetry";
 
 const FLAGGED_ORDERS_PAGE_SIZE = 50;
@@ -95,7 +95,12 @@ function DetectionGuide() {
   );
 }
 
-function OrderDetailsModal({ order, isOpen, onClose }: { order: Order; isOpen: boolean; onClose: () => void }) {
+function OrderDetailsModal({ order, isOpen, onClose, rules }: {
+  order: Order;
+  isOpen: boolean;
+  onClose: () => void;
+  rules?: OnboardingStatus["detectionSettings"];
+}) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [showDismissDialog, setShowDismissDialog] = useState(false);
@@ -184,6 +189,14 @@ function OrderDetailsModal({ order, isOpen, onClose }: { order: Order; isOpen: b
                   <span className="text-sm text-muted-foreground">Match Evidence</span>
                   <span className="text-sm font-medium">{order.matchReason}</span>
                 </div>
+                {order.flagSource === "historical" && (
+                  <p className="text-sm text-muted-foreground">
+                    {rules ? `Selected rules for new orders: ${newOrderRules(rules) || "none"}. ` : "The first scan doesn’t change your settings. "}
+                    {rules?.matchSku === false && order.matchReason?.includes("Same SKU purchased") &&
+                      "SKU contributed to this match but is off for new orders. "}
+                    <a className="underline" href={`/settings${window.location.search}`}>Review matching rules</a>
+                  </p>
+                )}
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Flagged Date</span>
                   <span className="text-sm font-medium">
@@ -628,7 +641,8 @@ export default function Dashboard() {
             />
           ) : <EmptyState />}
         </div>
-        {selectedOrder && <OrderDetailsModal order={selectedOrder} isOpen onClose={() => setSelectedOrder(null)} />}
+        {selectedOrder && <OrderDetailsModal order={selectedOrder} isOpen onClose={() => setSelectedOrder(null)}
+          rules={onboarding.isError ? undefined : onboarding.data?.detectionSettings} />}
         <ReviewPromptBanner />
         {statsLoading ? (
           <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

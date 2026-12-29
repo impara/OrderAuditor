@@ -22,6 +22,15 @@ export interface OnboardingStatus {
   };
 }
 
+export function newOrderRules(rules: NonNullable<OnboardingStatus["detectionSettings"]>) {
+  return [
+    rules.matchEmail && "email",
+    rules.matchPhone && "phone",
+    rules.matchAddress && "shipping address",
+    rules.matchSku && "SKU",
+  ].filter(Boolean).join(", ");
+}
+
 export function OnboardingChecklist({ status }: { status: OnboardingStatus }) {
   const rules = status.detectionSettings;
   // New stores get default rules on first use. Missing settings are not disabled settings.
@@ -34,12 +43,6 @@ export function OnboardingChecklist({ status }: { status: OnboardingStatus }) {
   const search = window.location.search;
   const supportParams = new URLSearchParams(search);
   supportParams.set("source", "customer_data_access");
-  const signals = rules && [
-    rules.matchEmail && "email",
-    rules.matchPhone && "phone",
-    rules.matchAddress && "shipping address",
-    rules.matchSku && "SKU",
-  ].filter(Boolean).join(", ");
 
   return (
     <Card className={needsAttention ? "mb-4 border-amber-500/50" : "mb-4"}>
@@ -53,7 +56,7 @@ export function OnboardingChecklist({ status }: { status: OnboardingStatus }) {
             {disabled ? (
               <p>Turn on at least one matching rule to check new orders.</p>
             ) : rules ? (
-              <p>Matching rules: {signals}. Time window: {rules.timeWindowHours} {rules.timeWindowHours === 1 ? "hour" : "hours"}.</p>
+              <p>Matching rules: {newOrderRules(rules)}. Time window: {rules.timeWindowHours} {rules.timeWindowHours === 1 ? "hour" : "hours"}.</p>
             ) : (
               <p>Default rules apply unless you choose different ones.</p>
             )}

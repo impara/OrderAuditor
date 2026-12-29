@@ -403,7 +403,7 @@ function SubscriptionPage() {
           <Card>
             <CardHeader>
               <CardTitle>Plan Comparison</CardTitle>
-              <CardDescription>The first 60-day scan is included on both plans. It does not use any of your flags for new orders.</CardDescription>
+              <CardDescription>The first 60-day scan is included on both plans and uses no flags. Only new orders flagged for review count toward the Free limit.</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
@@ -419,7 +419,7 @@ function SubscriptionPage() {
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="h-4 w-4 text-primary" />
-                      <span>Duplicate detection</span>
+                      <span>Same matching rules as Unlimited, including SKU</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="h-4 w-4 text-primary" />
@@ -451,7 +451,7 @@ function SubscriptionPage() {
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="h-4 w-4 text-primary" />
-                      <span>Email/Slack notifications</span>
+                      <span>Optional email and Slack alerts. Choose a minimum score in Settings.</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="h-4 w-4 text-primary" />
