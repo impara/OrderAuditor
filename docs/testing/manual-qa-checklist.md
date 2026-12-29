@@ -83,11 +83,12 @@
 14. Manual dismissal:
 
     - In the dashboard, click "View Details" on a flagged order
-    - Click "Dismiss Order"
+    - Check both order links and compare the time gap and shared SKUs. Missing matches must not have a second link.
+    - Click "Dismiss flag"
     - Confirm the dismissal dialog
     - Verify:
       - Order is removed from flagged list
-      - `Merge_Review_Candidate` tag is removed from Shopify order
+      - For new orders, only `Merge_Review_Candidate` is removed on success. Historical orders keep all tags.
       - Order no longer appears in dashboard
 
 15. Automatic resolution:

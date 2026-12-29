@@ -2,6 +2,7 @@ import type { Express, NextFunction, Request, Response } from "express";
 import express from "express";
 import { createServer, type Server } from "http";
 import { FREE_TIER_ORDER_LIMIT, storage } from "./storage";
+import { comparisonOrder } from "@shared/order-comparison";
 import { db } from "./db";
 import {
   orders,
@@ -630,6 +631,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/orders/:orderId/comparison", async (req: Request, res: Response) => {
+    res.set("Cache-Control", "private, no-store");
+    try {
+      const { shop } = res.locals.shopify;
+      const order = await storage.getOrder(shop, req.params.orderId);
+      // Only follow the stored link from an open flag. Never accept a peer ID from the browser.
+      const peer = order?.isFlagged && order.duplicateOfOrderId && order.duplicateOfOrderId !== order.id
+        ? await storage.getOrder(shop, order.duplicateOfOrderId)
+        : null;
+      res.json(peer ? comparisonOrder(peer) : null);
+    } catch (error) {
+      logger.error("Error loading order comparison:", error);
+      res.status(500).json({ error: "Could not load the matching order" });
+    }
+  });
+
   app.post(
     "/api/orders/:orderId/dismiss",
     async (req: Request, res: Response) => {
@@ -688,13 +705,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           order: dismissedOrder,
           tagRemoval,
           message: tagRemoval === "unconfirmed"
-            ? "Order dismissed. Shopify did not confirm tag removal."
-            : "Order dismissed successfully",
+            ? "Flag dismissed. Shopify did not confirm tag removal."
+            : "Flag dismissed successfully",
         });
       } catch (error) {
         logger.error("Error dismissing order:", error);
         res.status(500).json({
-          error: "Failed to dismiss order",
+          error: "Failed to dismiss flag",
           details: error instanceof Error ? error.message : String(error),
         });
       }

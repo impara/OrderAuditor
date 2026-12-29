@@ -431,12 +431,12 @@ SELECT * FROM subscriptions WHERE shopify_shop_domain = 'yourstore.myshopify.com
 2. Navigate to dashboard: `http://localhost:5000`
 3. Ensure you have at least one flagged order in the list
 4. Click "View Details" on a flagged order
-5. Click "Dismiss Order" button
+5. Compare the two orders and click "Dismiss flag"
 6. Confirm dismissal in the dialog
 7. Verify:
    - Order disappears from flagged orders list
    - Toast notification appears confirming dismissal
-   - Check Shopify admin - "Merge_Review_Candidate" tag should be removed
+   - Check Shopify admin: for a new order only `Merge_Review_Candidate` should be removed on success. Historical dismissals leave tags unchanged.
    - Check database: `isFlagged` should be `false`, `resolvedAt` should be set, `resolvedBy` should be `'manual_dashboard'`
 
 **Expected Result**:

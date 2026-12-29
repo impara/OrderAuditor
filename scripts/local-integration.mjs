@@ -167,6 +167,13 @@ async function run() {
     return page;
   }
   const {historicalScanService} = await import('../server/services/historical-scan.service.ts');
+  async function checkPair(dialog, flagged, peer) {
+    await dialog.getByTestId('link-matched-order').waitFor();
+    assert.deepEqual(await dialog.locator('a[href*="/admin/orders/"]').evaluateAll(links=>links.map(a=>a.href)),
+      [flagged,peer].map(id=>`https://${shop}/admin/orders/${id}`));
+    assert.match(await dialog.innerText(),new RegExp(`#${peer} in Shopify`));
+    assert.equal(await dialog.getByTestId('button-dismiss-order').innerText(),'Dismiss flag');
+  }
   const layout = async page => {
     for (const width of [1280,390]) {
       await page.setViewportSize({width,height:844});
@@ -234,11 +241,17 @@ async function run() {
     const review = p.getByTestId('button-review-flagged-orders');
     if (bucket==='matches_found') {
       await review.waitFor();
+      assert.equal(await p.getByText('Try an example').count(),0);
       assert(await review.evaluate(el=>el.getBoundingClientRect().bottom < innerHeight));
       assert.match(await review.innerText(),/#1042/);
       await review.click();
       const dialog=p.getByTestId('dialog-order-details');
       await dialog.waitFor();
+      await checkPair(dialog,1042,1041);
+      assert.match(await dialog.innerText(),/Shared SKU: TEST-SKU/);
+      assert.match(await dialog.innerText(),/1 minute apart/);
+      assert.match(await dialog.innerText(),/Customer · Different/);
+      assert.match(await dialog.innerText(),/Email · Same/);
       assert.match(await dialog.innerText(),/Same email, Same SKU purchased/);
       await dialog.getByText('SKU contributed to this match but is off for new orders.',{exact:false}).waitFor();
       assert.match(await dialog.innerText(),/Selected rules for new orders: email, shipping address\./);
@@ -275,6 +288,37 @@ async function run() {
     } else {
       await p.getByText(bucket==='no_orders'?'No orders were available':'2 orders checked · none flagged.',{exact:false}).waitFor();
       assert.equal(await review.count(),0);
+      const demoState=()=>rows(`select (select count(*) from orders) as orders,
+        (select count(*) from audit_logs) as audits, (select monthly_order_count from subscriptions) as flags,
+        (select count(*) from product_events where event_name='match_review_opened') as reviews`);
+      const original=await demoState();
+      assert.equal(original[0].reviews,'0');
+      const requests=[];
+      const watch=r=>{if(r.method()!=='GET'||r.url().endsWith('/comparison'))requests.push(new URL(r.url()).pathname);};
+      p.on('request',watch);
+      const example=p.getByRole('button',{name:'Try an example'});
+      await example.click();
+      const demo=p.getByRole('dialog',{name:/Example/});
+      await demo.waitFor();
+      assert.match(await demo.innerText(),/17 minutes apart/);
+      assert.match(await demo.innerText(),/Shipping address · Different/);
+      assert.equal(await demo.locator('a').count(),0);
+      await demo.getByRole('button',{name:'No reply yet'}).click();
+      await demo.getByText('Keep the flag',{exact:false}).waitFor();
+      assert(await demo.evaluate(e=>e.scrollWidth===e.clientWidth));
+      await demo.getByRole('button',{name:'They want both'}).click();
+      await demo.getByText('Choose Dismiss flag',{exact:false}).waitFor();
+      await demo.getByRole('button',{name:'Finish example'}).click();
+      await demo.waitFor({state:'detached'});
+      await example.press('Enter');
+      await demo.waitFor();
+      assert.equal(await demo.getByRole('status').innerText(),'');
+      await p.keyboard.press('Escape');
+      await demo.waitFor({state:'detached'});
+      p.off('request',watch);
+      assert.deepEqual(requests,[]);
+      assert.deepEqual(await demoState(),original);
+      console.log('PASS isolated example, both choices, keyboard and reset:',bucket);
     }
     console.log('PASS',bucket,elapsed,'ms');
     if(bucket==='no_matches') {
@@ -343,12 +387,41 @@ async function run() {
   assert.equal((await (await before).json()).showPrompt,false);
   await page.getByText('Shopify has sent a new order',{exact:false}).waitFor();
   await page.getByTestId(`row-order-${second.id}`).click();
-  assert.doesNotMatch(await page.getByTestId('dialog-order-details').innerText(),/Selected rules for new orders|Review matching rules/);
+  const liveDialog=page.getByTestId('dialog-order-details');
+  await checkPair(liveDialog,1077,1076);
+  assert.doesNotMatch(await liveDialog.innerText(),/Selected rules for new orders|Review matching rules/);
+  assert.match(await liveDialog.innerText(),/SKU data missing/);
+  const compareUrl=`${base}/api/orders/${second.id}/comparison`;
+  assert.equal((await localFetch(compareUrl)).status,401);
+  const compare=async()=>{
+    const r=await localFetch(compareUrl,{headers:{authorization:'Bearer dev-token'}});
+    assert.equal(r.status,200);
+    assert.match(r.headers.get('cache-control'),/no-store/);
+    return r.json();
+  };
+  assert.equal((await compare()).orderNumber,'1076');
+  await page.getByTestId('button-close-details').click();
+  await liveDialog.waitFor({state:'detached'});
+  await rows('update orders set shop_domain=$1 where id=$2',[otherShop,first.id]);
+  assert.equal(await compare(),null);
+  await rows('update orders set shop_domain=$1 where id=$2',[shop,first.id]);
+  await rows('update orders set duplicate_of_order_id=id where id=$1',[second.id]);
+  assert.equal(await compare(),null);
+  await rows('update orders set duplicate_of_order_id=$1 where id=$2',[first.id,second.id]);
+  await rows('delete from orders where id=$1',[first.id]);
+  await page.getByTestId(`row-order-${second.id}`).click();
+  await liveDialog.getByText('The matching order is unavailable.',{exact:false}).waitFor();
+  assert.equal(await liveDialog.locator('a[href*="/admin/orders/"]').count(),1);
+  assert.doesNotMatch(await liveDialog.innerText(),/1076/);
+  // Restore the synthetic row to exercise the existing dismissal checks unmodified.
+  await rows('insert into orders select * from json_populate_record(null::orders,$1)',[JSON.stringify(first)]);
+  console.log('PASS signed-in comparison, scoped links, no self, foreign or deleted peer');
   await page.getByTestId('button-dismiss-order').click();
   const response = page.waitForResponse(r=>r.url()===`${base}/api/orders/${second.id}/dismiss` && r.request().method()==='POST');
   await page.getByTestId('button-confirm-dismiss').click();
   assert.equal((await (await response).json()).tagRemoval,'confirmed');
-  await page.getByText('has been dismissed and removed',{exact:false}).first().waitFor();
+  await page.getByText('is no longer flagged',{exact:false}).first().waitFor();
+  assert.equal(await compare(),null);
   await page.getByTestId(`row-order-${second.id}`).waitFor({state:'detached'});
   assert.deepEqual(await rows('select shopify_order_id,is_flagged,resolved_by from orders order by shopify_order_id'),[
     {shopify_order_id:'1076',is_flagged:false,resolved_by:null},

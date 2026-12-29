@@ -323,7 +323,8 @@ The app will be available at `http://localhost:5000`
 
 - `GET /api/dashboard/stats` - Fetch dashboard statistics
 - `GET /api/orders/flagged` - Get list of flagged orders
-- `POST /api/orders/:orderId/dismiss` - Dismiss a flagged order (removes from flagged list and removes Shopify tag)
+- `GET /api/orders/:orderId/comparison` - Read the linked order for an open flag in the current shop, or `null` if unavailable
+- `POST /api/orders/:orderId/dismiss` - Clear a flag and request tag removal only for a new-order flag
 
 ### Settings
 
@@ -377,9 +378,9 @@ Once orders are flagged as duplicates, merchants can resolve them in two ways:
 ### Manual Dismissal (Dashboard)
 
 1. Click "View Details" on any flagged order in the dashboard
-2. Click "Dismiss Order" button
+2. Compare the two orders. If both were intentional, click "Dismiss flag".
 3. Confirm the dismissal in the dialog
-4. The order is removed from the flagged list and the "Merge_Review_Candidate" tag is removed from Shopify
+4. The flag is cleared without cancelling either order. For new orders, check the warning if Shopify does not confirm removal of `Merge_Review_Candidate`. Historical flags leave Shopify tags unchanged.
 
 ### Automatic Resolution (Shopify Admin)
 

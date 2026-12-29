@@ -9,7 +9,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/use-toast";
-import { AlertCircle, DollarSign, Clock, Flag, Package, MapPin, Mail, Phone, Calendar, X, ChevronLeft, ChevronRight, ArrowRight, Info } from "lucide-react";
+import { AlertCircle, DollarSign, Clock, Flag, Package, X, ChevronLeft, ChevronRight, ArrowRight, Info } from "lucide-react";
+import { comparisonOrder, type ComparisonOrder } from "@shared/order-comparison";
+import { OrderComparison, ExampleReview } from "@/components/OrderComparison";
 import type { Order, DashboardStats } from "@shared/schema";
 import { format } from "date-fns";
 import { useEffect, useState } from "react";
@@ -69,6 +71,7 @@ function EmptyState() {
         <p className="mt-1 text-sm text-muted-foreground">
           When an order appears here, open it to see what matched. Check whether the buyer meant to order twice before you ship. A flag doesn’t pause fulfillment.
         </p>
+        <ExampleReview />
       </CardContent>
     </Card>
   );
@@ -105,6 +108,12 @@ function OrderDetailsModal({ order, isOpen, onClose, rules }: {
   const { toast } = useToast();
   const [showDismissDialog, setShowDismissDialog] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
+  const peer = useQuery<ComparisonOrder | null>({
+    queryKey: ["/api/orders", order.id, "comparison"],
+    enabled: isOpen,
+    staleTime: 0,
+    gcTime: 0,
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -130,13 +139,13 @@ function OrderDetailsModal({ order, isOpen, onClose, rules }: {
       }
 
       toast(tagRemoval === "unconfirmed" ? {
-        title: "Order dismissed. Check the Shopify tag.",
+        title: "Flag dismissed. Check the Shopify tag.",
         description: `Shopify did not confirm removal of Merge_Review_Candidate from order #${order.orderNumber}. Check the order in Shopify.`,
         variant: "destructive",
         duration: 15000,
       } : {
-        title: "Order dismissed",
-        description: `Order #${order.orderNumber} has been dismissed and removed from the flagged list.`,
+        title: "Flag dismissed",
+        description: `Order #${order.orderNumber} is no longer flagged. No orders were cancelled.`,
       });
 
       setShowDismissDialog(false);
@@ -144,7 +153,7 @@ function OrderDetailsModal({ order, isOpen, onClose, rules }: {
     },
     onError: (error: Error) => {
       toast({
-        title: "Error dismissing order",
+        title: "Couldn’t dismiss flag",
         description: error.message,
         variant: "destructive",
       });
@@ -164,122 +173,40 @@ function OrderDetailsModal({ order, isOpen, onClose, rules }: {
           className="!left-2 !right-2 !top-2 !bottom-[calc(6.5rem+env(safe-area-inset-bottom))] !w-auto !max-w-none !translate-x-0 !translate-y-0 overflow-y-auto rounded-lg p-4 sm:!left-[50%] sm:!right-auto sm:!top-[50%] sm:!bottom-auto sm:!w-full sm:!max-w-2xl sm:!translate-x-[-50%] sm:!translate-y-[-50%] sm:max-h-[90vh] sm:p-6"
           data-testid="dialog-order-details"
         >
-          <DialogHeader>
-            <DialogTitle className="text-xl">Order #{order.orderNumber} Details</DialogTitle>
+          <DialogHeader className="min-w-0 pr-6 text-left [overflow-wrap:anywhere]">
+            <DialogTitle className="text-xl">Review flag for #{order.orderNumber.replace(/^#/, "")}</DialogTitle>
             <DialogDescription>
               {order.flagSource === "historical"
                 ? "The first scan found this match. It didn’t change the order in Shopify."
                 : "A flag doesn’t pause fulfillment. Check both orders before shipping."}
-              {" "}If both orders were intentional, dismiss the flag. This won’t cancel the order.
+              {" "}If both orders were intentional, dismiss the flag. This won’t cancel either order.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-6">
-            <div>
-              <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
-                <AlertCircle className="h-4 w-4" />
-                Duplicate Detection
-              </h3>
-              <div className="bg-muted/50 rounded-md p-4 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm text-muted-foreground">Review Score</span>
-                  {order.matchConfidence != null && <ReviewScoreBadge score={order.matchConfidence} />}
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm text-muted-foreground">Match Evidence</span>
-                  <span className="text-sm font-medium">{order.matchReason}</span>
-                </div>
-                {order.flagSource === "historical" && (
-                  <p className="text-sm text-muted-foreground">
-                    {rules ? `Selected rules for new orders: ${newOrderRules(rules) || "none"}. ` : "The first scan doesn’t change your settings. "}
-                    {rules?.matchSku === false && order.matchReason?.includes("Same SKU purchased") &&
-                      "SKU contributed to this match but is off for new orders. "}
-                    <a className="underline" href={`/settings${window.location.search}`}>Review matching rules</a>
-                  </p>
-                )}
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Flagged Date</span>
-                  <span className="text-sm font-medium">
-                    {order.flaggedAt ? format(new Date(order.flaggedAt), 'MMM d, yyyy h:mm a') : '-'}
-                  </span>
-                </div>
-              </div>
+          <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="font-medium">{order.matchReason}</span>
+              {order.matchConfidence != null && <ReviewScoreBadge score={order.matchConfidence} />}
             </div>
 
-            <div>
-              <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
-                <Package className="h-4 w-4" />
-                Order Information
-              </h3>
-              <div className="bg-muted/50 rounded-md p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Order ID</span>
-                  <span className="text-sm font-medium font-mono">{order.shopifyOrderId}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Order Total</span>
-                  <span className="text-sm font-medium">{order.currency} ${order.totalPrice}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground flex items-center gap-1">
-                    <Calendar className="h-3 w-3" />
-                    Created
-                  </span>
-                  <span className="text-sm font-medium">
-                    {format(new Date(order.createdAt), 'MMM d, yyyy h:mm a')}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <h3 className="text-sm font-semibold mb-3">Customer Information</h3>
-              <div className="bg-muted/50 rounded-md p-4 space-y-2">
-                <div className="flex items-center gap-2">
-                  <Avatar className="h-10 w-10">
-                    <AvatarFallback className="bg-primary/10 text-primary">
-                      {order.customerName?.charAt(0) || order.customerEmail?.charAt(0).toUpperCase() || '?'}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="overflow-hidden">
-                    <div className="text-sm font-medium truncate">{order.customerName || 'Unknown Customer'}</div>
-                    <div className="text-xs text-muted-foreground flex items-center gap-1 truncate">
-                      <Mail className="h-3 w-3 shrink-0" />
-                      {order.customerEmail || 'No Email'}
-                    </div>
-                  </div>
-                </div>
-                {order.customerPhone && (
-                  <div className="flex items-center gap-1 text-sm text-muted-foreground pt-2">
-                    <Phone className="h-3 w-3" />
-                    {order.customerPhone}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {order.shippingAddress && (
-              <div>
-                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
-                  <MapPin className="h-4 w-4" />
-                  Shipping Address
-                </h3>
-                <div className="bg-muted/50 rounded-md p-4">
-                  <div className="text-sm space-y-1">
-                    {order.shippingAddress.address1 && <div>{order.shippingAddress.address1}</div>}
-                    {order.shippingAddress.address2 && <div>{order.shippingAddress.address2}</div>}
-                    <div>
-                      {[
-                        order.shippingAddress.city,
-                        order.shippingAddress.province,
-                        order.shippingAddress.zip
-                      ].filter(Boolean).join(', ')}
-                    </div>
-                    {order.shippingAddress.country && <div>{order.shippingAddress.country}</div>}
-                  </div>
-                </div>
-              </div>
+            {peer.isFetching ? (
+              <p role="status" className="text-sm">Loading the matching order…</p>
+            ) : peer.isError ? (
+              <p role="alert" className="text-sm">Couldn’t load the matching order. <button className="underline" onClick={() => peer.refetch()}>Try again</button></p>
+            ) : !peer.data && (
+              <p role="status" className="text-sm">The matching order is unavailable. Only the flagged order is shown.</p>
             )}
+            <OrderComparison order={comparisonOrder(order)} shop={order.shopDomain}
+              peer={peer.isSuccess && !peer.isFetching ? peer.data : null} />
+            {order.flagSource === "historical" && (
+              <p className="text-sm text-muted-foreground">
+                {rules ? `Selected rules for new orders: ${newOrderRules(rules) || "none"}. ` : "The first scan doesn’t change your settings. "}
+                {rules?.matchSku === false && order.matchReason?.includes("Same SKU purchased") &&
+                  "SKU contributed to this match but is off for new orders. "}
+                <a className="underline" href={`/settings${window.location.search}`}>Review matching rules</a>
+              </p>
+            )}
+            {order.flaggedAt && <p className="text-xs text-muted-foreground">Flagged {format(new Date(order.flaggedAt), 'MMM d, yyyy · HH:mm')}</p>}
 
             <div className="flex flex-col sm:flex-row gap-2 pt-4">
               <Button variant="outline" className="flex-1" onClick={onClose} data-testid="button-close-details">
@@ -292,16 +219,7 @@ function OrderDetailsModal({ order, isOpen, onClose, rules }: {
                 data-testid="button-dismiss-order"
               >
                 <X className="h-4 w-4 mr-2" />
-                Dismiss Order
-              </Button>
-              <Button variant="default" className="flex-1" asChild data-testid="button-view-in-shopify">
-                <a
-                  href={`https://${order.shopDomain || 'admin.shopify.com'}/admin/orders/${order.shopifyOrderId}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  View in Shopify
-                </a>
+                Dismiss flag
               </Button>
             </div>
           </div>
@@ -311,9 +229,9 @@ function OrderDetailsModal({ order, isOpen, onClose, rules }: {
       <AlertDialog open={showDismissDialog} onOpenChange={setShowDismissDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Dismiss Order?</AlertDialogTitle>
+            <AlertDialogTitle>Dismiss flag for #{order.orderNumber.replace(/^#/, "")}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the order from the flagged list and keeps its history.{" "}
+              This clears the flag and keeps its history. Neither order will be cancelled.{" "}
               {order.flagSource === "historical"
                 ? "Shopify tags will not change."
                 : "We’ll ask Shopify to remove only the Merge_Review_Candidate tag."}
@@ -327,7 +245,7 @@ function OrderDetailsModal({ order, isOpen, onClose, rules }: {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               data-testid="button-confirm-dismiss"
             >
-              {isDismissing ? "Dismissing..." : "Dismiss Order"}
+              {isDismissing ? "Dismissing..." : "Dismiss flag"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -77,12 +77,26 @@ it.each(["confirmed", "unconfirmed", "historical"] as const)("flag to dismissal:
     if (historical) tags.add(marker);
     const second = await processOrder(input("1077"), "synthetic", historical ? {mode: "historical", scanRunId: "scan"} : live);
     expect(second.order).toMatchObject({ isFlagged: true, duplicateOfOrderId: "row-1076", matchConfidence: 70 });
+    const compare = () => http(`http://127.0.0.1:${address.port}/api/orders/row-1077/comparison?shop=other.myshopify.com&peer=ignored`);
+    const response = await compare();
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(await response.json()).toEqual({
+      orderNumber: "1076", shopifyOrderId: "1076", createdAt: first.order!.createdAt.toISOString(),
+      name: "Test Customer", email: "order@example.invalid", total: "USD 10.00", skus: [],
+    });
+    rows[0].shopDomain = "other.myshopify.com";
+    expect(await (await compare()).json()).toBeNull();
+    rows[0].shopDomain = shop;
+    rows[1].shopDomain = "other.myshopify.com";
+    expect(await (await compare()).json()).toBeNull();
+    rows[1].shopDomain = shop;
     expect([...tags]).toEqual(["VIP", "warehouse-a", marker]);
     tags.add("packed");
     const result = await dismiss();
     expect(result.status).toBe(200);
     const body = await result.json();
     expect(body).toMatchObject({ success: true, order: { isFlagged: false, resolvedBy: "manual_dashboard" } });
+    expect(await (await compare()).json()).toBeNull();
     expect(audit).toHaveBeenCalledTimes(1);
     expect((await dismiss()).status).toBe(400);
     expect((await processOrder(input("1077"), "synthetic", live)).skippedReason).toBe("existing");
